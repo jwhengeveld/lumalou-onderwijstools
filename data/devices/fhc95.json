@@ -1,0 +1,547 @@
+{
+  "productCode": "fhc95",
+  "name": "Seahorse",
+  "type": 10,
+  "advertisementPayloadLength": 7,
+  "softPowerOn": false,
+  "supportsPowerOnSavings": true,
+  "supportsBatteryPower": false,
+  "lowBatteryLockoutValue": 109,
+  "apiLevel": 1,
+  "autoReconnect": true,
+  "encryptionMethods": {
+    "uniqueKey": {
+      "minimumFirmwareVersion": 12,
+      "encryptionKeySize": 4,
+      "decryptionKeySize": 4
+    },
+    "sharedKey": {
+      "minimumFirmwareVersion": 0,
+      "encryptionKeySize": 4,
+      "decryptionKeySize": 4
+    }
+  },
+  "characteristics": {
+    "service": "E2BCFFF0-39B2-A193-C63C-8EF1BB786D57",
+    "state": "E2BCFFF1-39B2-A193-C63C-8EF1BB786D57",
+    "stateUpdate": "E2BCFFF2-39B2-A193-C63C-8EF1BB786D57",
+    "infrastructureUpdate": "E2BCFFF4-39B2-A193-C63C-8EF1BB786D57",
+    "infrastructureState": "E2BCFFF5-39B2-A193-C63C-8EF1BB786D57",
+    "auxState": "E2BCFFF8-39B2-A193-C63C-8EF1BB786D57"
+  },
+  "commandTypes" : {
+    "advert": {
+      "byteLength": 1,
+      "updateCommandId": 5,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "firmwareUpdateDisconnect": {
+      "byteLength": 128,
+      "updateCommandId": 11,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "firmwareUpdateStart": {
+      "byteLength": 8,
+      "updateCommandId": 6,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "firmwareUpdateCancel": {
+      "byteLength": 1,
+      "updateCommandId": 7,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "firmwareVerify": {
+      "byteLength": 1,
+      "updateCommandId": 8,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "firmwareReboot": {
+      "byteLength": 1,
+      "updateCommandId": 9,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "infrastructure": {
+      "byteLength": 1,
+      "updateCommandId": 15,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "preset": {
+      "byteLength": 128,
+      "updateCommandId": 12
+    },
+    "customLedSequenceChange": {
+      "byteLength": 128,
+      "updateCommandId": 8
+    },
+    "customPlaylistChange": {
+      "byteLength": 128,
+      "updateCommandId": 4
+    },
+    "sendUniqueIdentifierLSB": {
+      "byteLength": 16,
+      "updateCommandId": 16,
+      "characteristicType": "infrastructureUpdate"
+    },
+    "sendUniqueIdentifierMSB": {
+      "byteLength": 16,
+      "updateCommandId": 17,
+      "characteristicType": "infrastructureUpdate"
+    }
+  },
+  "attributes" : {
+    "connectionState": {
+      "byteIndex": 5,
+      "bitIndex": 3,
+      "lengthInBits": 2,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "advertisementInterval": {
+      "byteIndex": 5,
+      "bitIndex": 5,
+      "lengthInBits": 2,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "firmwareUpgradeStatus": {
+      "byteIndex": 5,
+      "bitIndex": 7,
+      "lengthInBits": 1,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "playMode": {
+      "defaultValue": 0,
+      "byteIndex": 0,
+      "bitIndex": 2,
+      "lengthInBits": 1,
+      "updateCommandId": 1,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "soundMode": {
+      "defaultValue": 0,
+      "byteIndex": 0,
+      "bitIndex": 3,
+      "lengthInBits": 5,
+      "updateCommandId": 6,
+      "incrementalCommandId": 2,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "volumeLevel": {
+      "defaultValue": 7,
+      "byteIndex": 1,
+      "bitIndex": 0,
+      "lengthInBits": 4,
+      "updateCommandId": 3,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionMode": {
+      "defaultValue": 0,
+      "byteIndex": 1,
+      "bitIndex": 4,
+      "lengthInBits": 3,
+      "updateCommandId": 7,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionBrightness": {
+      "defaultValue": 7,
+      "byteIndex": 1,
+      "bitIndex": 7,
+      "lengthInBits": 4,
+      "updateCommandId": 9,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionSpeed": {
+      "defaultValue": 1,
+      "byteIndex": 2,
+      "bitIndex": 3,
+      "lengthInBits": 2,
+      "updateCommandId": 10,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionCustomColorSequenceColor0": {
+      "defaultValue": 0,
+      "byteIndex": 2,
+      "bitIndex": 5,
+      "lengthInBits": 4,
+      "updateCommandType": "customLed",
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionCustomColorSequenceColor1": {
+      "defaultValue": 0,
+      "byteIndex": 3,
+      "bitIndex": 1,
+      "lengthInBits": 4,
+      "updateCommandType": "customLed",
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "ledProjectionCustomColorSequenceColor2": {
+      "defaultValue": 0,
+      "byteIndex": 3,
+      "bitIndex": 5,
+      "lengthInBits": 4,
+      "updateCommandType": "customLed",
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "activePlaylistState": {
+      "defaultValue": 0,
+      "byteIndex": 4,
+      "bitIndex": 5,
+      "lengthInBits": 3,
+      "updateCommandId": 5,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "activePlayListIsPaused": {
+      "defaultValue": 0,
+      "byteIndex": 5,
+      "bitIndex": 0,
+      "lengthInBits": 1,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "sleepState": {
+      "defaultValue": 1,
+      "byteIndex": 7,
+      "bitIndex": 0,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "sleepTimer": {
+      "defaultValue": 3,
+      "byteIndex": 7,
+      "bitIndex": 1,
+      "lengthInBits": 3,
+      "updateCommandId": 253,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "soundTimerSetting": {
+      "defaultValue": 1,
+      "byteIndex": 4,
+      "bitIndex": 1,
+      "lengthInBits": 4,
+      "updateCommandId": 11,
+      "transmissionMode": 0,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "previousSoundMode": {
+      "defaultValue": 1,
+      "byteIndex": 7,
+      "bitIndex": 5,
+      "lengthInBits": 5,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "previousLedProjectionMode": {
+      "defaultValue": 1,
+      "byteIndex": 8,
+      "bitIndex": 5,
+      "lengthInBits": 3,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "previousActivePlaylistState": {
+      "defaultValue": 4,
+      "byteIndex": 8,
+      "bitIndex": 2,
+      "lengthInBits": 3,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "previousValuesSupported": {
+      "defaultValue": 0,
+      "byteIndex": 7,
+      "bitIndex": 4,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "operatingMode": {
+      "defaultValue": 0,
+      "byteIndex": 5,
+      "bitIndex": 1,
+      "lengthInBits": 2,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "advertisementInterval": {
+      "byteIndex": 5,
+      "bitIndex": 5,
+      "lengthInBits": 2,
+      "isInAdvertisement": false,
+      "characteristicType": "state"
+    },
+    "batteryVoltage": {
+      "defaultValue": 0,
+      "byteIndex": 6,
+      "lengthInBytes": 1,
+      "isInAdvertisement": true,
+      "characteristicType": "state"
+    },
+    "isEnabledplaylistSong0": {
+      "byteIndex": 0,
+      "bitIndex": 2,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong0": {
+      "byteIndex": 0,
+      "bitIndex": 3,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong1": {
+      "byteIndex": 0,
+      "bitIndex": 7,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong1": {
+      "byteIndex": 1,
+      "bitIndex": 0,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong2": {
+      "byteIndex": 1,
+      "bitIndex": 4,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong2": {
+      "byteIndex": 1,
+      "bitIndex": 5,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong3": {
+      "byteIndex": 2,
+      "bitIndex": 1,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong3": {
+      "byteIndex": 2,
+      "bitIndex": 2,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong4": {
+      "byteIndex": 2,
+      "bitIndex": 6,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong4": {
+      "byteIndex": 2,
+      "bitIndex": 7,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong5": {
+      "byteIndex": 3,
+      "bitIndex": 3,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong5": {
+      "byteIndex": 3,
+      "bitIndex": 4,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong6": {
+      "byteIndex": 4,
+      "bitIndex": 0,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong6": {
+      "byteIndex": 4,
+      "bitIndex": 1,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong7": {
+      "byteIndex": 4,
+      "bitIndex": 5,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong7": {
+      "byteIndex": 4,
+      "bitIndex": 6,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong8": {
+      "byteIndex": 5,
+      "bitIndex": 2,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong8": {
+      "byteIndex": 5,
+      "bitIndex": 3,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong9": {
+      "byteIndex": 5,
+      "bitIndex": 7,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong9": {
+      "byteIndex": 6,
+      "bitIndex": 0,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong10": {
+      "byteIndex": 6,
+      "bitIndex": 4,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong10": {
+      "byteIndex": 6,
+      "bitIndex": 5,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong11": {
+      "byteIndex": 7,
+      "bitIndex": 1,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong11": {
+      "byteIndex": 7,
+      "bitIndex": 2,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong12": {
+      "byteIndex": 7,
+      "bitIndex": 6,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong12": {
+      "byteIndex": 7,
+      "bitIndex": 7,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong13": {
+      "byteIndex": 8,
+      "bitIndex": 3,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong13": {
+      "byteIndex": 8,
+      "bitIndex": 4,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "isEnabledplaylistSong14": {
+      "byteIndex": 9,
+      "bitIndex": 0,
+      "lengthInBits": 1,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "playlistSong14": {
+      "byteIndex": 9,
+      "bitIndex": 1,
+      "lengthInBits": 4,
+      "isInAdvertisement": false,
+      "characteristicType": "auxState"
+    },
+    "error": {
+      "byteIndex": 0,
+      "lengthInBytes": 1,
+      "characteristicType": "infrastructureState"
+    },
+    "firmwareVersion": {
+      "byteIndex": 1,
+      "lengthInBytes": 2,
+      "characteristicType": "infrastructureState"
+    },
+    "firmwareBank": {
+      "byteIndex": 3,
+      "lengthInBytes": 1,
+      "characteristicType": "infrastructureState"
+    },
+    "firmwareApiLevel": {
+      "byteIndex": 5,
+      "lengthInBytes": 1,
+      "characteristicType": "infrastructureState"
+    },
+    "crc": {
+      "byteIndex": 6,
+      "lengthInBytes": 2,
+      "characteristicType": "infrastructureState"
+    }
+  },
+  "presets": {
+    "playMode":                               {"commandBits": {"byteIndex":0 ,"bitIndex": 0, "length":1}},
+    "soundMode":                              {"commandBits": {"byteIndex":0 ,"bitIndex": 1, "length":5}},
+    "volumeLevel":                            {"commandBits": {"byteIndex":0 ,"bitIndex": 6, "length":4}},
+    "ledProjectionMode":                      {"commandBits": {"byteIndex":1 ,"bitIndex": 2, "length":3}},
+    "ledProjectionBrightness":                {"commandBits": {"byteIndex":1 ,"bitIndex": 5, "length":4}},
+    "ledProjectionSpeed":                     {"commandBits": {"byteIndex":2 ,"bitIndex": 1, "length":2}},
+    "ledProjectionCustomColorSequenceColor0": {"commandBits": {"byteIndex":2 ,"bitIndex": 3, "length":4}},
+    "ledProjectionCustomColorSequenceColor1": {"commandBits": {"byteIndex":2 ,"bitIndex": 7, "length":4}},
+    "ledProjectionCustomColorSequenceColor2": {"commandBits": {"byteIndex":3 ,"bitIndex": 3, "length":4}},
+    "soundTimerSetting":                      {"commandBits": {"byteIndex":3 ,"bitIndex": 7, "length":4}},
+    "activePlaylistState":                    {"commandBits": {"byteIndex":4 ,"bitIndex": 3, "length":3}},
+    "activePlayListIsPaused":                 {"commandBits": {"byteIndex":4 ,"bitIndex": 6, "length":1}},
+    "previousValuesSupported":                {"commandBits": {"byteIndex":4 ,"bitIndex": 7, "length":1}},
+    "previousSoundMode":                      {"commandBits": {"byteIndex":5 ,"bitIndex": 0, "length":5}},
+    "previousActivePlaylistState":            {"commandBits": {"byteIndex":5 ,"bitIndex": 5, "length":3}},
+    "previousLedProjectionMode":              {"commandBits": {"byteIndex":6 ,"bitIndex": 0, "length":3}}
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "productCode": "ghp38",
+  "name": "Whisper",
+  "type": 23,
+  "advertisementPayloadLength": 6,
+  "softPowerOn": true,
+  "isMagicDevice": true,
+  "apn": "1102107917",
+  "supportsPowerOnSavings": false,
+  "supportsBatteryPower": false,
+  "lowBatteryLockoutValue": 0,
+  "apiLevel": 1,
+  "autoReconnect": true,
+  "encryptionMethods": {
+  },
+  "characteristics": {
+      "service":    "ADD60001-50DC-4344-98B2-F171D65CD5BD",
+      "tx":         "ADD60002-50DC-4344-98B2-F171D65CD5BD",
+      "rx":         "ADD60003-50DC-4344-98B2-F171D65CD5BD",
+      "factory":    "ADD60004-50DC-4344-98B2-F171D65CD5BD",
+      "session":    "ADD60005-50DC-4344-98B2-F171D65CD5BD"
+  },
+  "commandTypes" : {
+  },
+  "attributes": {
+  },
+  "presets" : {
+  }
+}

@@ -1,0 +1,6 @@
+._*
+.DS_Store
+.git
+server.mjs
+deploy-local.sh
+README.md
