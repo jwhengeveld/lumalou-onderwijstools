@@ -245,6 +245,79 @@ export const DURATION_OPTIONS = [
   { id: 5, mins: 0, nl: 'Continu', en: 'Continuous' },
 ];
 
+export const LIGHT_DURATION_OPTIONS = [
+  { id: 0, nl: '15 min', en: '15 min' },
+  { id: 1, nl: '30 min', en: '30 min' },
+  { id: 2, nl: '60 min', en: '60 min' },
+  { id: 3, nl: '90 min', en: '90 min' },
+  { id: 4, nl: 'Continu', en: 'Continuous' },
+];
+
+export const ALARM_OFFSET_OPTIONS = [
+  { id: 9, nl: 'Uit', en: 'Off' },
+  { id: 0, nl: 'Direct (0 min)', en: 'At wake time (0m)' },
+  { id: 1, nl: 'Na 15 min', en: 'After 15 min' },
+  { id: 2, nl: 'Na 30 min', en: 'After 30 min' },
+  { id: 3, nl: 'Na 45 min', en: 'After 45 min' },
+  { id: 4, nl: 'Na 60 min', en: 'After 60 min' },
+  { id: 5, nl: 'Na 75 min', en: 'After 75 min' },
+  { id: 6, nl: 'Na 90 min', en: 'After 90 min' },
+  { id: 7, nl: 'Na 105 min', en: 'After 105 min' },
+  { id: 8, nl: 'Na 120 min', en: 'After 120 min' },
+];
+
+export const ALARM_SFX_OPTIONS = [
+  { id: 0, nl: 'Wekkergeluid 1 (Zacht klokje)', en: 'Alarm tone 1 (Gentle chime)' },
+  { id: 1, nl: 'Wekkergeluid 2 (Vogels)', en: 'Alarm tone 2 (Morning birds)' },
+  { id: 2, nl: 'Wekkergeluid 3 (Melodie)', en: 'Alarm tone 3 (Melody)' },
+  { id: 3, nl: 'Wekkergeluid 4 (Vrolijk)', en: 'Alarm tone 4 (Cheerful)' },
+  { id: 4, nl: 'Wekkergeluid 5 (Wekker)', en: 'Alarm tone 5 (Classic)' },
+];
+
+export const NAP_DURATION_OPTIONS = [
+  { id: 1, mins: 15, nl: '15 min', en: '15 min' },
+  { id: 2, mins: 30, nl: '30 min', en: '30 min' },
+  { id: 3, mins: 45, nl: '45 min', en: '45 min' },
+  { id: 4, mins: 60, nl: '60 min', en: '60 min' },
+  { id: 5, mins: 75, nl: '75 min', en: '75 min' },
+  { id: 6, mins: 90, nl: '90 min', en: '90 min' },
+  { id: 7, mins: 105, nl: '105 min', en: '105 min' },
+  { id: 8, mins: 120, nl: '120 min', en: '120 min' },
+  { id: 9, mins: 150, nl: '150 min', en: '150 min' },
+  { id: 10, mins: 180, nl: '180 min', en: '180 min' },
+];
+
+export const WEEKDAYS = [
+  { idx: 0, cmd: 90, shortNl: 'Zo', shortEn: 'Sun', nl: 'Zondag', en: 'Sunday' },
+  { idx: 1, cmd: 92, shortNl: 'Ma', shortEn: 'Mon', nl: 'Maandag', en: 'Monday' },
+  { idx: 2, cmd: 94, shortNl: 'Di', shortEn: 'Tue', nl: 'Dinsdag', en: 'Tuesday' },
+  { idx: 3, cmd: 96, shortNl: 'Wo', shortEn: 'Wed', nl: 'Woensdag', en: 'Wednesday' },
+  { idx: 4, cmd: 98, shortNl: 'Do', shortEn: 'Thu', nl: 'Donderdag', en: 'Thursday' },
+  { idx: 5, cmd: 100, shortNl: 'Vr', shortEn: 'Fri', nl: 'Vrijdag', en: 'Friday' },
+  { idx: 6, cmd: 102, shortNl: 'Za', shortEn: 'Sat', nl: 'Zaterdag', en: 'Saturday' },
+];
+
+export const LUMA_BUILTIN_SONGS = [
+  { id: 1, title: 'Sleep Baby Sleep' },
+  { id: 2, title: 'Hourglass' },
+  { id: 3, title: 'Frère Jacques' },
+  { id: 4, title: 'How Lovely the Evening' },
+  { id: 5, title: 'Tárrega Lágrima' },
+  { id: 6, title: 'What’s the Matter Dear' },
+  { id: 7, title: 'Suo Gân' },
+  { id: 8, title: 'Watercolor Dreams' },
+  { id: 9, title: 'Dance of the Jellyfish' },
+  { id: 10, title: 'Inside the Bubble' },
+  { id: 11, title: 'Paper Kites' },
+  { id: 12, title: 'Crickets in Space' },
+  { id: 13, title: 'Pink Noise' },
+  { id: 14, title: 'Ocean' },
+  { id: 15, title: 'Rain' },
+  { id: 16, title: 'Brown Noise' },
+  { id: 17, title: 'Nature' },
+  { id: 18, title: 'Highway' },
+];
+
 export const OFFICIAL_AUDIO_TRACKS = [
   // Classical (6)
   { id: 'cl01', file: 'audio/cl01_bach_jesu.mp3', category: 'classical', title: 'Bach — Jesu, Joy of Man’s Desiring' },

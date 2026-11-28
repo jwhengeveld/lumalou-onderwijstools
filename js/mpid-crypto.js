@@ -36,20 +36,56 @@ export function toHex(bytes) {
 }
 
 export function toBcd(num) {
-  const n = Math.max(0, Math.min(99, Number(num) || 0));
+  if (num === null || num === undefined || Number.isNaN(Number(num))) return 0xff;
+  const n = Math.max(0, Math.min(99, Number(num)));
   return ((Math.floor(n / 10) & 0x0f) << 4) | (n % 10);
 }
 
 /**
+ * Pack an array of 4-bit nibbles into bytes, matching FPBinaryManipulationKt.reduceLowNibbles
+ */
+export function reduceLowNibbles(arr) {
+  const src = arr.length % 2 === 1 ? [0, ...arr] : [...arr];
+  const out = new Uint8Array(src.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = ((src[i * 2] & 0x0f) << 4) | (src[i * 2 + 1] & 0x0f);
+  }
+  return out;
+}
+
+/**
+ * Encode a 14-byte Lumalou DayRoutine payload matching FPLumaModel.encodeDayRoutineRequestBytes
+ * timeStr: "HH:MM" or null (disabled)
+ * taskIds: array of Task IDs (1..8) in order
+ */
+export function encodeDayRoutineBytes(timeStr, taskIds) {
+  const bytes = [];
+  if (!timeStr) {
+    bytes.push(0xff, 0xff);
+  } else {
+    const [h, m] = timeStr.split(':').map(Number);
+    bytes.push(toBcd(h), toBcd(m));
+  }
+  let step = 0;
+  for (const taskId of taskIds.slice(0, 12)) {
+    step++;
+    bytes.push(((step << 4) & 0xf0) | (taskId & 0x0f));
+  }
+  while (bytes.length < 14) bytes.push(0x00);
+  return new Uint8Array(bytes.slice(0, 14));
+}
+
+/**
  * Unpack Lumalou GLOBAL_STATE response (cmd 2) nibbles matching FPLumaModel.parseGlobalState
+ * (High nibble first, then low nibble, matching pair.second then pair.first in Kotlin)
  */
 export function parseLumaGlobalState(payload) {
   if (!payload || payload.length < 13) return null;
   const nibbles = [];
   for (let i = 0; i < payload.length; i++) {
     const b = payload[i] & 0xff;
-    nibbles.push(b & 0x0f);        // low nibble first (pair.second in Kotlin)
-    nibbles.push((b >> 4) & 0x0f); // high nibble second (pair.first in Kotlin)
+    nibbles.push((b >> 4) & 0x0f); // high nibble first
+    nibbles.push(b & 0x0f);        // low nibble second
   }
   return {
     operationMode: nibbles[0],
@@ -64,6 +100,16 @@ export function parseLumaGlobalState(payload) {
     napTimeOn: nibbles[10] === 1,
     napDurationId: nibbles[11],
     r2rOn: nibbles[12] === 1,
+    r2rAlarmOn: nibbles[13] === 1,
+    clockOn: nibbles[16] === 1,
+    clockBrightness: nibbles[17],
+    clock24h: nibbles[18] === 1,
+    routineMusicOn: nibbles[19] === 1,
+    taskRewardSfxOn: nibbles[20] === 1,
+    routineRewardSfxOn: nibbles[21] === 1,
+    lightDurationId: nibbles[22],
+    routineVolume: nibbles[23],
+    routineModeOn: nibbles[24] === 1,
   };
 }
 
