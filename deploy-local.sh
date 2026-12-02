@@ -6,4 +6,4 @@ find . -name "._*" -delete
 rm -rf .vercel/output
 vercel build --prod --yes
 find .vercel/output -name "._*" -delete
-vercel deploy --prebuilt --prod --yes
+vercel deploy --prebuilt --prod --yes --scope xiwebdesign
