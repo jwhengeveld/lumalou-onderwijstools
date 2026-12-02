@@ -1,15 +1,15 @@
 {
   "id": "/",
-  "name": "Lumalou · Fisher-Price Smart Connect",
-  "short_name": "Lumalou",
-  "description": "Bedien je Fisher-Price Lumalou en Smart Connect apparaten rechtstreeks via Bluetooth, ook volledig offline.",
+  "name": "Cloud Remote — Bedtime Companion",
+  "short_name": "Cloud Remote",
+  "description": "Independent Bluetooth remote control for compatible bedtime sleep trainers, routines, alarms, and soothers. Works 100% offline.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0c1424",
   "theme_color": "#0c1424",
-  "categories": ["utilities", "lifestyle", "kids"],
+  "categories": ["utilities", "lifestyle"],
   "icons": [
     {
       "src": "icons/icon-192.png",

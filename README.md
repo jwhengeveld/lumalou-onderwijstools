@@ -1,24 +1,14 @@
-# Fisher-Price Smart Connect Web
+# Cloud Remote — Bedtime Companion (`play-store-clean` branch)
 
-Webversie van de **Fisher-Price Smart Connect** Android-app (`com.fisher_price.android` v8.6.4), gebouwd zonder cloud-afhankelijkheid met directe **Web Bluetooth (BLE)** ondersteuning en alle 29 originele slaapliedjes & muziekbestanden uit de APK.
+Schone, **asset-vrije** en **offline-first PWA**-versie van de Bluetooth-afstandsbediening, zonder gekopieerde MP3-bestanden of JSON-bestanden uit de oorspronkelijke Android APK.
 
-## Lokaal starten
+## Belangrijkste verschillen t.o.v. `main`
 
-Web Bluetooth vereist `http://localhost` of HTTPS. Start de lokale server:
+- **0 auteursrechtelijk beschermde APK-assets**: Alle 29 MP3-bestanden (`audio/`) en 17 gekopieerde apparaat-JSON's (`data/devices/`) zijn volledig verwijderd. Totale app-grootte is kleiner dan 200 KB.
+- **Neutrale merknaam & disclaimer**: Gebrand als **Cloud Remote — Bedtime Companion** met een duidelijke third-party disclaimer in Nederlands en Engels (geschikt voor Google Play *Impersonation Policy*).
+- **100% eigen implementatie**: Volledige Web Bluetooth + P-256 ECDH / AES-128-CTR MPID-verbinding, per-dag bedtijdroutines, slaaptrainer & wekkers, dutjestimer, klokdisplay en eigen afspeellijst-selectie op het apparaat.
+- **Volledig offline (PWA)**: Draait 100% lokaal vanuit de Service Worker, ook zonder internetverbinding.
 
-```bash
-cd SmartConnectWeb
-node server.mjs
-```
+## Verpakken voor Google Play (TWA / Bubblewrap)
 
-Open daarna in **Google Chrome** of **Microsoft Edge**:
-
-- `http://localhost:8080`
-
-## Functies
-
-- **Web Bluetooth + MPID-crypto (`js/mpid-crypto.js` & `js/ble-engine.js`)**: Volledige browser-implementatie van Mattel's MPID-handshake (P-256 ECDH + 100-ronden AES-128-CTR sleutelafleiding + CRC-8 pakketframing) voor **Lumalou (`GLD09`)**, **Sleepytime Konijn (`GMN58`)** en **Deluxe Soother / Whisper (`GHP38`)**, plus service-discovery voor alle 13 klassieke Smart Connect-apparaten (`E2BCFFF0-...`).
-- **Alle 16 officiële apparaten**: Lumalou, Sleepytime Konijn, Whisper, Lamp Soother, Zeepaardje, Bassinet, Babyschommels, Glider, Projectiemobielen en Sleepers — direct testbaar in demo-modus en schakelbaar via het apparatenmenu.
-- **29 originele audiotracks**: Alle 6 klassieke stukken, 11 slaapliedjes en 12 Fisher-Price Originals rechtstreeks uit de APK, met ingebouwde speler en slaaptimer.
-- **Bluetooth protocollog**: Live overzicht van alle verzonden en ontvangen BLE GATT-commando's in hex.
-- **Nederlands & Engels**: Direct schakelbaar in de navigatiebalk.
+Deze branch kan direct worden verpakt als Android App Bundle (`.aab`) met **Google Bubblewrap** (Trusted Web Activity) of **Capacitor** (voor native Android BLE-rechten + Google Play Billing).

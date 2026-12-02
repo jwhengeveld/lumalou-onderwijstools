@@ -1034,6 +1034,19 @@ dialog::backdrop {
   }
 }
 
+.disclaimer-footer {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.disclaimer-footer p {
+  margin: 0;
+  max-width: 72ch;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

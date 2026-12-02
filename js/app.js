@@ -10,7 +10,6 @@ import {
   NAP_DURATION_OPTIONS,
   WEEKDAYS,
   LUMA_BUILTIN_SONGS,
-  OFFICIAL_AUDIO_TRACKS,
 } from './devices-catalog.js';
 import { SmartConnectBLE } from './ble-engine.js';
 import {
@@ -48,8 +47,9 @@ const I18N = {
     catOriginals: 'Originals (12)',
     sleepTimer: 'Slaaptimer',
     timerOff: 'Uit',
-    chooseDevice: 'Kies een Fisher-Price apparaat',
-    chooseDeviceDesc: 'Kies een van de 16 ondersteunde Smart Connect-apparaten om direct te bedienen of in demo-modus te testen.',
+    chooseDevice: 'Kies een compatibel apparaat',
+    chooseDeviceDesc: 'Kies een van de 16 compatibele apparaten om direct via Bluetooth te bedienen of in demo-modus te testen.',
+    disclaimer: 'Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle genoemde productnamen zijn eigendom van hun respectieve eigenaren.',
     bleLogTitle: 'Bluetooth protocollog',
     bleLogDesc: 'Live overzicht van verzonden en ontvangen BLE GATT-commando’s en MPID-pakketten.',
     bleScanAll: 'Apparaat niet zichtbaar? Scan alle BLE-apparaten',
@@ -161,8 +161,9 @@ const I18N = {
     catOriginals: 'Originals (12)',
     sleepTimer: 'Sleep timer',
     timerOff: 'Off',
-    chooseDevice: 'Choose a Fisher-Price device',
-    chooseDeviceDesc: 'Pick any of the 16 supported Smart Connect devices to control or explore in demo mode.',
+    chooseDevice: 'Choose a compatible device',
+    chooseDeviceDesc: 'Pick any of the 16 compatible devices to control over Bluetooth or explore in demo mode.',
+    disclaimer: 'Independent third-party app, not affiliated with or endorsed by Mattel or Fisher-Price. All product names are trademarks of their respective owners.',
     bleLogTitle: 'Bluetooth protocol log',
     bleLogDesc: 'Live trace of outgoing and incoming BLE GATT commands and MPID frames.',
     bleScanAll: 'Device not listed? Scan all BLE devices',
@@ -398,14 +399,8 @@ function initDialogLightDismissFallback() {
   }
 }
 
-async function loadDescriptor(code) {
-  try {
-    const res = await fetch(`data/devices/${code}.json`);
-    if (res.ok) {
-      state.descriptor = await res.json();
-      return;
-    }
-  } catch {}
+async function loadDescriptor() {
+  // Asset-free branch: capabilities are defined directly in devices-catalog.js
   state.descriptor = null;
 }
 
@@ -1286,13 +1281,13 @@ function renderWhisperControls() {
 }
 
 function renderClassicControls() {
-  const attrs = state.descriptor?.attributes || {};
-  const hasSwing = 'swingSpeed' in attrs || 'motionSpeed' in attrs || 'motion' in attrs;
-  const hasVibe = 'vibrationMode' in attrs;
-  const hasProjector = 'projectorStatus' in attrs || 'starProjectionSequenceMode' in attrs || 'ledProjectionMode' in attrs;
-  const hasNightlight = 'nightLightState' in attrs || 'nightLightStatus' in attrs || 'nightlightMode' in attrs;
-  const hasMic = 'microphoneState' in attrs;
-  const hasMobile = 'accessoryState' in attrs || 'mobileMode' in attrs || 'mobileActive' in attrs;
+  const f = state.device.features || {};
+  const hasSwing = Boolean(f.swing);
+  const hasVibe = Boolean(f.vibe);
+  const hasProjector = Boolean(f.projector);
+  const hasNightlight = Boolean(f.nightlight);
+  const hasMic = Boolean(f.mic);
+  const hasMobile = Boolean(f.mobile);
 
   const root = $('controls-root');
   root.innerHTML = `
@@ -1389,8 +1384,7 @@ function renderClassicControls() {
   root.querySelectorAll('input[name="classic-speed"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       state.classic.swingSpeed = Number(radio.value);
-      const cmdId = attrs.swingSpeed?.updateCommandId ?? attrs.motionSpeed?.updateCommandId ?? 5;
-      ble.sendClassicAttribute(cmdId, state.classic.swingSpeed, 'swingSpeed');
+      ble.sendClassicAttribute(5, state.classic.swingSpeed, 'swingSpeed');
       renderStageVisual();
       renderControls();
     });
@@ -1398,27 +1392,27 @@ function renderClassicControls() {
 
   $('ctl-c-mobile')?.addEventListener('change', (e) => {
     state.classic.accessoryState = e.target.checked ? 1 : 0;
-    ble.sendClassicAttribute(attrs.accessoryState?.updateCommandId ?? 3, state.classic.accessoryState, 'accessoryState');
+    ble.sendClassicAttribute(3, state.classic.accessoryState, 'accessoryState');
   });
   $('ctl-c-vibe')?.addEventListener('change', (e) => {
     state.classic.vibrationMode = e.target.checked ? 1 : 0;
-    ble.sendClassicAttribute(attrs.vibrationMode?.updateCommandId ?? 2, state.classic.vibrationMode, 'vibrationMode');
+    ble.sendClassicAttribute(2, state.classic.vibrationMode, 'vibrationMode');
   });
   $('ctl-c-nightlight')?.addEventListener('change', (e) => {
     state.classic.nightLightState = e.target.checked ? 1 : 0;
-    ble.sendClassicAttribute(attrs.nightLightState?.updateCommandId ?? 2, state.classic.nightLightState, 'nightLight');
+    ble.sendClassicAttribute(2, state.classic.nightLightState, 'nightLight');
   });
   $('ctl-c-projector')?.addEventListener('change', (e) => {
     state.classic.projectorStatus = e.target.checked ? 1 : 0;
-    ble.sendClassicAttribute(attrs.projectorStatus?.updateCommandId ?? 4, state.classic.projectorStatus, 'projector');
+    ble.sendClassicAttribute(4, state.classic.projectorStatus, 'projector');
   });
   $('ctl-c-mic')?.addEventListener('change', (e) => {
     state.classic.microphoneState = e.target.checked ? 1 : 0;
-    ble.sendClassicAttribute(attrs.microphoneState?.updateCommandId ?? 8, state.classic.microphoneState, 'microphone');
+    ble.sendClassicAttribute(8, state.classic.microphoneState, 'microphone');
   });
   $('ctl-c-sound').addEventListener('change', (e) => {
     state.classic.soundMode = Number(e.target.value);
-    ble.sendClassicAttribute(attrs.soundMode?.updateCommandId ?? 6, state.classic.soundMode, 'soundMode');
+    ble.sendClassicAttribute(6, state.classic.soundMode, 'soundMode');
   });
   $('ctl-c-vol').addEventListener('input', (e) => {
     state.classic.volumeLevel = Number(e.target.value);
@@ -1426,7 +1420,7 @@ function renderClassicControls() {
     renderStageVisual();
   });
   $('ctl-c-vol').addEventListener('change', () => {
-    ble.sendClassicAttribute(attrs.volumeLevel?.updateCommandId ?? 6, state.classic.volumeLevel, 'volumeLevel');
+    ble.sendClassicAttribute(6, state.classic.volumeLevel, 'volumeLevel');
   });
 }
 
@@ -1500,74 +1494,9 @@ function renderBleLogs() {
   `).join('');
 }
 
-// Music Player
-const audioEl = $('audio-player');
-
-function getFilteredTracks() {
-  if (state.musicCategory === 'all') return OFFICIAL_AUDIO_TRACKS;
-  return OFFICIAL_AUDIO_TRACKS.filter((tr) => tr.category === state.musicCategory);
-}
-
-function formatTime(sec) {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function renderTrackList() {
-  const tracks = getFilteredTracks();
-  const activeTrack = OFFICIAL_AUDIO_TRACKS[state.currentTrackIndex];
-  const catNames = {
-    classical: state.lang === 'nl' ? 'Klassiek' : 'Classical',
-    lullaby: state.lang === 'nl' ? 'Slaapliedje' : 'Lullaby',
-    originals: 'Fisher-Price',
-  };
-
-  $('track-list').innerHTML = tracks.map((tr, i) => {
-    const isCurrent = activeTrack && activeTrack.id === tr.id;
-    return `
-      <li class="track-row ${isCurrent ? 'playing' : ''}" data-track-id="${tr.id}">
-        <div class="track-left">
-          <span class="track-idx">${isCurrent && state.isPlaying ? '▶' : i + 1}</span>
-          <span class="track-name">${tr.title}</span>
-        </div>
-        <span class="track-cat">${catNames[tr.category]}</span>
-      </li>
-    `;
-  }).join('');
-
-  $('track-list').querySelectorAll('.track-row').forEach((row) => {
-    row.addEventListener('click', () => {
-      const idx = OFFICIAL_AUDIO_TRACKS.findIndex((tr) => tr.id === row.dataset.trackId);
-      if (idx !== -1) playTrack(idx);
-    });
-  });
-}
-
-function playTrack(index) {
-  state.currentTrackIndex = (index + OFFICIAL_AUDIO_TRACKS.length) % OFFICIAL_AUDIO_TRACKS.length;
-  const track = OFFICIAL_AUDIO_TRACKS[state.currentTrackIndex];
-  if (audioEl.getAttribute('src') !== track.file) {
-    audioEl.src = track.file;
-  }
-  $('player-title').textContent = track.title;
-  audioEl.play().catch(() => {});
-  state.isPlaying = true;
-  updatePlayIcons();
-  renderTrackList();
-}
-
-function updatePlayIcons() {
-  $('icon-play').hidden = state.isPlaying;
-  $('icon-pause').hidden = !state.isPlaying;
-}
-
 function applyLanguage() {
   document.documentElement.lang = state.lang;
   $('btn-lang').textContent = state.lang.toUpperCase();
-  $('tab-device').textContent = t('tabDevice');
-  $('tab-music').textContent = t('tabMusic');
   $('ble-btn-text').textContent = ble.mode === 'ble' ? t('disconnectBle') : t('connectBle');
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
@@ -1576,7 +1505,6 @@ function applyLanguage() {
   renderDeviceMeta();
   renderControls();
   renderDevicePicker();
-  renderTrackList();
 }
 
 async function init() {
@@ -1593,29 +1521,6 @@ async function init() {
     document.documentElement.classList.add('no-native-switch');
   }
   initDialogLightDismissFallback();
-
-  // Top navigation tabs
-  document.querySelectorAll('.main-nav .seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.view = btn.dataset.view;
-      document.querySelectorAll('.main-nav .seg-btn').forEach((b) => {
-        b.setAttribute('aria-selected', String(b === btn));
-      });
-      $('view-device').hidden = state.view !== 'device';
-      $('view-music').hidden = state.view !== 'music';
-    });
-  });
-
-  // Music category tabs
-  document.querySelectorAll('#view-music .seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.musicCategory = btn.dataset.cat;
-      document.querySelectorAll('#view-music .seg-btn').forEach((b) => {
-        b.setAttribute('aria-selected', String(b === btn));
-      });
-      renderTrackList();
-    });
-  });
 
   // Master power toggle
   $('toggle-master-power').addEventListener('change', (e) => {
@@ -1742,70 +1647,7 @@ async function init() {
     if ($('ble-log-dialog').open) renderBleLogs();
   });
 
-  // Audio player wiring
-  $('btn-play-pause').addEventListener('click', () => {
-    if (!audioEl.getAttribute('src')) {
-      playTrack(0);
-      return;
-    }
-    if (audioEl.paused) {
-      audioEl.play().catch(() => {});
-      state.isPlaying = true;
-    } else {
-      audioEl.pause();
-      state.isPlaying = false;
-    }
-    updatePlayIcons();
-    renderTrackList();
-  });
-
-  $('btn-prev-track').addEventListener('click', () => playTrack(state.currentTrackIndex - 1));
-  $('btn-next-track').addEventListener('click', () => playTrack(state.currentTrackIndex + 1));
-
-  audioEl.addEventListener('timeupdate', () => {
-    const cur = audioEl.currentTime || 0;
-    const dur = audioEl.duration || 0;
-    $('player-time').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
-    if (dur > 0) $('player-seek').value = String(Math.round((cur / dur) * 100));
-  });
-
-  audioEl.addEventListener('ended', () => playTrack(state.currentTrackIndex + 1));
-
-  $('player-seek').addEventListener('input', (e) => {
-    if (audioEl.duration) {
-      audioEl.currentTime = (Number(e.target.value) / 100) * audioEl.duration;
-    }
-  });
-
-  $('music-timer-select').addEventListener('change', (e) => {
-    const mins = Number(e.target.value);
-    clearInterval(state.sleepTimerInterval);
-    if (mins <= 0) {
-      state.sleepTimerEnd = null;
-      $('music-timer-remaining').hidden = true;
-      return;
-    }
-    state.sleepTimerEnd = Date.now() + mins * 60 * 1000;
-    $('music-timer-remaining').hidden = false;
-    const tick = () => {
-      const left = Math.max(0, Math.round((state.sleepTimerEnd - Date.now()) / 1000));
-      $('music-timer-remaining').textContent = formatTime(left);
-      if (left <= 0) {
-        clearInterval(state.sleepTimerInterval);
-        audioEl.pause();
-        state.isPlaying = false;
-        updatePlayIcons();
-        renderTrackList();
-        $('music-timer-select').value = '0';
-        $('music-timer-remaining').hidden = true;
-      }
-    };
-    tick();
-    state.sleepTimerInterval = setInterval(tick, 1000);
-  });
-
-  await loadDescriptor(state.device.code);
-  ble.log('info', 'Smart Connect Web gestart (16 apparaten & 29 originele audiotracks geladen)');
+  ble.log('info', 'Cloud Remote gestart (asset-vrije offline-first PWA)');
   initPwaSupport();
   applyLanguage();
 }
@@ -1813,7 +1655,6 @@ async function init() {
 function initPwaSupport() {
   const offlineEl = $('spec-offline');
   const installBtn = $('btn-install-app');
-  const cacheAudioBtn = $('btn-cache-audio');
 
   const updateOfflineStatus = (swReady = false) => {
     if (!offlineEl) return;
@@ -1826,13 +1667,12 @@ function initPwaSupport() {
     }
   };
 
-  // Register Service Worker for 100% offline app shell + device JSONs + audio
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(() => {
       return navigator.serviceWorker.ready;
     }).then(() => {
       updateOfflineStatus(true);
-      ble.log('info', 'PWA Service Worker actief — app werkt ook volledig offline');
+      ble.log('info', 'PWA Service Worker actief — app werkt volledig offline');
     }).catch((err) => {
       ble.log('warn', `Service Worker fout: ${err.message}`);
     });
@@ -1841,7 +1681,6 @@ function initPwaSupport() {
   window.addEventListener('offline', () => updateOfflineStatus(true));
   updateOfflineStatus(Boolean(navigator.serviceWorker?.controller));
 
-  // Web Install API with beforeinstallprompt fallback (per modern-web-guidance `install-web-app`)
   const supportsWebInstall = typeof Navigator.prototype.install === 'function';
   let deferredInstallPrompt;
 
@@ -1885,46 +1724,6 @@ function initPwaSupport() {
         }
       } finally {
         installBtn.removeAttribute('aria-disabled');
-      }
-    });
-  }
-
-  // Optional 1-click offline caching of all 29 MP3 lullabies (~41 MB)
-  if (cacheAudioBtn && 'caches' in window) {
-    const checkCachedCount = async () => {
-      try {
-        const cache = await caches.open('lumalou-audio-v1');
-        const keys = await cache.keys();
-        if (keys.length >= OFFICIAL_AUDIO_TRACKS.length) {
-          cacheAudioBtn.textContent = t('cacheAudioDone');
-        }
-      } catch {}
-    };
-    checkCachedCount();
-
-    cacheAudioBtn.addEventListener('click', async () => {
-      if (cacheAudioBtn.getAttribute('aria-disabled') === 'true') return;
-      cacheAudioBtn.setAttribute('aria-disabled', 'true');
-      try {
-        const cache = await caches.open('lumalou-audio-v1');
-        let done = 0;
-        for (const tr of OFFICIAL_AUDIO_TRACKS) {
-          const url = `/${tr.file}`;
-          const exists = await cache.match(url);
-          if (!exists) {
-            const res = await fetch(url);
-            if (res.ok) await cache.put(url, res);
-          }
-          done++;
-          cacheAudioBtn.textContent = `${t('cacheAudioBusy')} (${done}/${OFFICIAL_AUDIO_TRACKS.length})`;
-        }
-        cacheAudioBtn.textContent = t('cacheAudioDone');
-        ble.log('info', 'Alle 29 slaapliedjes opgeslagen in offline cache');
-      } catch (err) {
-        ble.log('warn', `Offline audio opslaan mislukt: ${err.message}`);
-        cacheAudioBtn.textContent = t('cacheAudio');
-      } finally {
-        cacheAudioBtn.removeAttribute('aria-disabled');
       }
     });
   }
