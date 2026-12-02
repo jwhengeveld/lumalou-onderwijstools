@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cloud Remote · Bedtime Companion</title>
+  <title>LumaLink · Slaaptrainer</title>
   <meta name="theme-color" content="#0b1222">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Cloud Remote">
+  <meta name="apple-mobile-web-app-title" content="LumaLink">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -27,14 +27,10 @@
           <circle cx="19.5" cy="16" r="1.4" fill="currentColor"/>
           <path d="M13.5 19.2c.8.8 1.6 1.1 2.5 1.1s1.7-.3 2.5-1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
-        <span class="brand-title">Cloud Remote</span>
+        <span class="brand-title">LumaLink</span>
       </div>
 
-      <div class="topbar-actions">
-        <button type="button" class="btn-ghost" id="btn-install-app" hidden>
-          <span data-i18n="installApp">Installeer app</span>
-        </button>
-
+      <div class="topbar-controls">
         <button type="button" class="btn-ghost device-picker-btn" id="btn-open-picker" aria-haspopup="dialog">
           <span id="active-device-label">Lumalou Slaaptrainer</span>
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7.5L10 12l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -44,18 +40,24 @@
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M6 6.5l8 7-4 3.5V3l4 3.5-8 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span id="ble-btn-text">Verbind Bluetooth</span>
         </button>
+      </div>
+
+      <div class="topbar-utils">
+        <button type="button" class="btn-ghost btn-install" id="btn-install-app" hidden>
+          <span data-i18n="installApp">Installeer app</span>
+        </button>
 
         <button type="button" class="btn-icon" id="btn-open-log" title="Bluetooth protocollog" aria-label="Bluetooth protocollog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
 
         <select id="select-lang" class="lang-select" aria-label="Language">
-          <option value="nl">NL · Nederlands</option>
-          <option value="en">EN · English</option>
-          <option value="de">DE · Deutsch</option>
-          <option value="fr">FR · Français</option>
-          <option value="es">ES · Español</option>
-          <option value="it">IT · Italiano</option>
+          <option value="nl">NL</option>
+          <option value="en">EN</option>
+          <option value="de">DE</option>
+          <option value="fr">FR</option>
+          <option value="es">ES</option>
+          <option value="it">IT</option>
         </select>
       </div>
     </div>

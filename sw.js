@@ -1,10 +1,10 @@
 /**
- * Clean Offline-First Service Worker for Cloud Remote (Play Store / Asset-Free Branch)
+ * Clean Offline-First Service Worker for LumaLink
  * Caches the entire app shell locally so the app launches and controls BLE devices 100% offline.
  */
 
-const SHELL_CACHE = 'cloud-remote-shell-v2';
-const FONT_CACHE = 'cloud-remote-fonts-v1';
+const SHELL_CACHE = 'lumalink-shell-v3';
+const FONT_CACHE = 'lumalink-fonts-v1';
 
 const APP_SHELL_URLS = [
   '/',

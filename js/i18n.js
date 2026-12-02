@@ -14,7 +14,7 @@ export const LANGUAGES = [
 
 export const I18N = {
   nl: {
-    appTitle: 'Cloud Remote · Bedtime Companion',
+    appTitle: 'LumaLink · Slaaptrainer',
     connectBle: 'Verbind Bluetooth',
     disconnectBle: 'Verbonden · Verbreek',
     installApp: 'Installeer app',
@@ -138,7 +138,7 @@ export const I18N = {
     toastConnected: 'Bluetooth verbonden',
   },
   en: {
-    appTitle: 'Cloud Remote · Bedtime Companion',
+    appTitle: 'LumaLink · Bedtime Companion',
     connectBle: 'Connect Bluetooth',
     disconnectBle: 'Connected · Disconnect',
     installApp: 'Install app',
@@ -255,7 +255,7 @@ export const I18N = {
     toastConnected: 'Bluetooth connected',
   },
   de: {
-    appTitle: 'Cloud Remote · Schlafbegleiter',
+    appTitle: 'LumaLink · Schlafbegleiter',
     connectBle: 'Bluetooth verbinden',
     disconnectBle: 'Verbunden · Trennen',
     installApp: 'App installieren',
@@ -372,7 +372,7 @@ export const I18N = {
     toastConnected: 'Bluetooth verbunden',
   },
   fr: {
-    appTitle: 'Cloud Remote · Compagnon de nuit',
+    appTitle: 'LumaLink · Compagnon de nuit',
     connectBle: 'Connecter Bluetooth',
     disconnectBle: 'Connecté · Déconnecter',
     installApp: 'Installer l’app',
@@ -489,7 +489,7 @@ export const I18N = {
     toastConnected: 'Bluetooth connecté',
   },
   es: {
-    appTitle: 'Cloud Remote · Compañero de sueño',
+    appTitle: 'LumaLink · Compañero de sueño',
     connectBle: 'Conectar Bluetooth',
     disconnectBle: 'Conectado · Desconectar',
     installApp: 'Instalar app',
@@ -606,7 +606,7 @@ export const I18N = {
     toastConnected: 'Bluetooth conectado',
   },
   it: {
-    appTitle: 'Cloud Remote · Compagno della nanna',
+    appTitle: 'LumaLink · Compagno della nanna',
     connectBle: 'Connetti Bluetooth',
     disconnectBle: 'Connesso · Disconnetti',
     installApp: 'Installa app',

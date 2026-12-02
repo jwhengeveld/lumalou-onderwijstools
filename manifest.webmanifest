@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Cloud Remote — Bedtime Companion",
-  "short_name": "Cloud Remote",
+  "name": "LumaLink — Bedtime Companion",
+  "short_name": "LumaLink",
   "description": "Independent Bluetooth remote control for compatible bedtime sleep trainers, routines, alarms, and soothers. Works 100% offline.",
   "start_url": "/",
   "scope": "/",
