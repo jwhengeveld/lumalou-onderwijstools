@@ -29,6 +29,14 @@ const I18N = {
     connection: 'Verbinding',
     protocol: 'Protocol',
     productCode: 'Modelcode',
+    offlineLabel: 'Offline app',
+    offlineReady: 'Offline klaar',
+    offlineActive: 'Offline modus (lokaal)',
+    offlineInstalling: 'Cache voorbereiden…',
+    installApp: 'Installeer app',
+    cacheAudio: 'Bewaar 29 nummers offline',
+    cacheAudioDone: 'Alle 29 nummers offline beschikbaar',
+    cacheAudioBusy: 'Opslaan voor offline…',
     masterPower: 'Apparaat actief',
     demoStatus: 'Demo-modus (lokaal)',
     bleStatus: 'Bluetooth GATT actief',
@@ -134,6 +142,14 @@ const I18N = {
     connection: 'Connection',
     protocol: 'Protocol',
     productCode: 'Model code',
+    offlineLabel: 'Offline app',
+    offlineReady: 'Offline ready',
+    offlineActive: 'Offline mode (cached)',
+    offlineInstalling: 'Preparing cache…',
+    installApp: 'Install app',
+    cacheAudio: 'Save 29 tracks offline',
+    cacheAudioDone: 'All 29 tracks cached offline',
+    cacheAudioBusy: 'Saving offline…',
     masterPower: 'Device power',
     demoStatus: 'Demo mode (local)',
     bleStatus: 'Bluetooth GATT active',
@@ -1790,7 +1806,128 @@ async function init() {
 
   await loadDescriptor(state.device.code);
   ble.log('info', 'Smart Connect Web gestart (16 apparaten & 29 originele audiotracks geladen)');
+  initPwaSupport();
   applyLanguage();
+}
+
+function initPwaSupport() {
+  const offlineEl = $('spec-offline');
+  const installBtn = $('btn-install-app');
+  const cacheAudioBtn = $('btn-cache-audio');
+
+  const updateOfflineStatus = (swReady = false) => {
+    if (!offlineEl) return;
+    if (!navigator.onLine) {
+      offlineEl.textContent = t('offlineActive');
+    } else if (swReady || navigator.serviceWorker?.controller) {
+      offlineEl.textContent = t('offlineReady');
+    } else {
+      offlineEl.textContent = t('offlineInstalling');
+    }
+  };
+
+  // Register Service Worker for 100% offline app shell + device JSONs + audio
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(() => {
+      return navigator.serviceWorker.ready;
+    }).then(() => {
+      updateOfflineStatus(true);
+      ble.log('info', 'PWA Service Worker actief — app werkt ook volledig offline');
+    }).catch((err) => {
+      ble.log('warn', `Service Worker fout: ${err.message}`);
+    });
+  }
+  window.addEventListener('online', () => updateOfflineStatus(true));
+  window.addEventListener('offline', () => updateOfflineStatus(true));
+  updateOfflineStatus(Boolean(navigator.serviceWorker?.controller));
+
+  // Web Install API with beforeinstallprompt fallback (per modern-web-guidance `install-web-app`)
+  const supportsWebInstall = typeof Navigator.prototype.install === 'function';
+  let deferredInstallPrompt;
+
+  if (installBtn) {
+    if (supportsWebInstall) {
+      installBtn.hidden = false;
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (!supportsWebInstall) {
+        installBtn.hidden = false;
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = undefined;
+      installBtn.hidden = true;
+      ble.log('info', 'PWA geïnstalleerd op apparaat');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (installBtn.getAttribute('aria-disabled') === 'true') return;
+      installBtn.setAttribute('aria-disabled', 'true');
+      try {
+        if (supportsWebInstall) {
+          await navigator.install();
+          installBtn.hidden = true;
+        } else if (deferredInstallPrompt) {
+          const promptEvent = deferredInstallPrompt;
+          deferredInstallPrompt = undefined;
+          await promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          ble.log('info', `Installatiekeuze: ${outcome}`);
+          if (!deferredInstallPrompt) installBtn.hidden = true;
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          ble.log('warn', `Installatiefout: ${err.message}`);
+        }
+      } finally {
+        installBtn.removeAttribute('aria-disabled');
+      }
+    });
+  }
+
+  // Optional 1-click offline caching of all 29 MP3 lullabies (~41 MB)
+  if (cacheAudioBtn && 'caches' in window) {
+    const checkCachedCount = async () => {
+      try {
+        const cache = await caches.open('lumalou-audio-v1');
+        const keys = await cache.keys();
+        if (keys.length >= OFFICIAL_AUDIO_TRACKS.length) {
+          cacheAudioBtn.textContent = t('cacheAudioDone');
+        }
+      } catch {}
+    };
+    checkCachedCount();
+
+    cacheAudioBtn.addEventListener('click', async () => {
+      if (cacheAudioBtn.getAttribute('aria-disabled') === 'true') return;
+      cacheAudioBtn.setAttribute('aria-disabled', 'true');
+      try {
+        const cache = await caches.open('lumalou-audio-v1');
+        let done = 0;
+        for (const tr of OFFICIAL_AUDIO_TRACKS) {
+          const url = `/${tr.file}`;
+          const exists = await cache.match(url);
+          if (!exists) {
+            const res = await fetch(url);
+            if (res.ok) await cache.put(url, res);
+          }
+          done++;
+          cacheAudioBtn.textContent = `${t('cacheAudioBusy')} (${done}/${OFFICIAL_AUDIO_TRACKS.length})`;
+        }
+        cacheAudioBtn.textContent = t('cacheAudioDone');
+        ble.log('info', 'Alle 29 slaapliedjes opgeslagen in offline cache');
+      } catch (err) {
+        ble.log('warn', `Offline audio opslaan mislukt: ${err.message}`);
+        cacheAudioBtn.textContent = t('cacheAudio');
+      } finally {
+        cacheAudioBtn.removeAttribute('aria-disabled');
+      }
+    });
+  }
 }
 
 init();

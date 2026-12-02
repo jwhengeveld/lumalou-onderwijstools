@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fisher-Price Smart Connect Web</title>
+  <title>Lumalou · Fisher-Price Smart Connect Web</title>
+  <meta name="theme-color" content="#0c1424">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lumalou">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -31,6 +38,10 @@
       </nav>
 
       <div class="topbar-actions">
+        <button type="button" class="btn-ghost" id="btn-install-app" hidden>
+          <span data-i18n="installApp">Installeer app</span>
+        </button>
+
         <button type="button" class="btn-ghost" id="btn-open-picker" aria-haspopup="dialog">
           <span id="active-device-label">Lumalou Slaaptrainer</span>
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7.5L10 12l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -75,6 +86,10 @@
                 <dt data-i18n="productCode">Modelcode</dt>
                 <dd id="spec-code">GLD09</dd>
               </div>
+              <div>
+                <dt data-i18n="offlineLabel">Offline app</dt>
+                <dd id="spec-offline">Laden…</dd>
+              </div>
             </dl>
           </div>
           <div class="stage-power">
@@ -99,11 +114,14 @@
           <h1 id="music-heading" class="device-title" data-i18n="musicTitle">Officiële slaapliedjes &amp; muziek</h1>
           <p class="device-subtitle" data-i18n="musicSubtitle">Alle 29 originele nummers uit de Fisher-Price Smart Connect app, direct afspeelbaar in je browser.</p>
         </div>
-        <div class="segmented" role="tablist" aria-label="Muziekcategorie">
+        <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center;">
+          <button type="button" class="btn-ghost" id="btn-cache-audio" data-i18n="cacheAudio">Bewaar 29 nummers offline</button>
+          <div class="segmented" role="tablist" aria-label="Muziekcategorie">
           <button type="button" role="tab" class="seg-btn" data-cat="all" aria-selected="true" data-i18n="catAll">Alles (29)</button>
           <button type="button" role="tab" class="seg-btn" data-cat="classical" aria-selected="false" data-i18n="catClassical">Klassiek (6)</button>
           <button type="button" role="tab" class="seg-btn" data-cat="lullaby" aria-selected="false" data-i18n="catLullaby">Slaapliedjes (11)</button>
-          <button type="button" role="tab" class="seg-btn" data-cat="originals" aria-selected="false" data-i18n="catOriginals">Originals (12)</button>
+            <button type="button" role="tab" class="seg-btn" data-cat="originals" aria-selected="false" data-i18n="catOriginals">Originals (12)</button>
+          </div>
         </div>
       </div>
 

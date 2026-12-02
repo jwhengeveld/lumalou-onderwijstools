@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Lumalou · Fisher-Price Smart Connect",
+  "short_name": "Lumalou",
+  "description": "Bedien je Fisher-Price Lumalou en Smart Connect apparaten rechtstreeks via Bluetooth, ook volledig offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1424",
+  "theme_color": "#0c1424",
+  "categories": ["utilities", "lifestyle", "kids"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
