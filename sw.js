@@ -3,7 +3,7 @@
  * Caches the entire app shell locally so the app launches and controls BLE devices 100% offline.
  */
 
-const SHELL_CACHE = 'cloud-remote-shell-v1';
+const SHELL_CACHE = 'cloud-remote-shell-v2';
 const FONT_CACHE = 'cloud-remote-fonts-v1';
 
 const APP_SHELL_URLS = [
@@ -12,6 +12,7 @@ const APP_SHELL_URLS = [
   '/manifest.webmanifest',
   '/css/styles.css',
   '/js/app.js',
+  '/js/i18n.js',
   '/js/ble-engine.js',
   '/js/mpid-crypto.js',
   '/js/devices-catalog.js',

@@ -399,6 +399,7 @@ export function parseMagicResponse(bytes) {
  */
 export const MagicBullet = {
   requestVersion: () => new Uint8Array([0x00, 0x02]),
+  reboot: () => new Uint8Array([0x00, 0x03]),
   readBatteryVoltage: () => new Uint8Array([0x00, 0x04]),
   enableRx: () => new Uint8Array([0x01, 0x50, 0x01]),
   disableRx: () => new Uint8Array([0x01, 0x50, 0x00]),

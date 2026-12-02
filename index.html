@@ -2,9 +2,9 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Cloud Remote · Bedtime Companion</title>
-  <meta name="theme-color" content="#0c1424">
+  <meta name="theme-color" content="#0b1222">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cloud Remote">
@@ -35,7 +35,7 @@
           <span data-i18n="installApp">Installeer app</span>
         </button>
 
-        <button type="button" class="btn-ghost" id="btn-open-picker" aria-haspopup="dialog">
+        <button type="button" class="btn-ghost device-picker-btn" id="btn-open-picker" aria-haspopup="dialog">
           <span id="active-device-label">Lumalou Slaaptrainer</span>
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7.5L10 12l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -49,7 +49,14 @@
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
 
-        <button type="button" class="btn-icon" id="btn-lang" title="Taal wisselen (NL/EN)" aria-label="Taal wisselen">NL</button>
+        <select id="select-lang" class="lang-select" aria-label="Language">
+          <option value="nl">NL · Nederlands</option>
+          <option value="en">EN · English</option>
+          <option value="de">DE · Deutsch</option>
+          <option value="fr">FR · Français</option>
+          <option value="es">ES · Español</option>
+          <option value="it">IT · Italiano</option>
+        </select>
       </div>
     </div>
   </header>
@@ -62,6 +69,14 @@
           <div class="stage-meta">
             <h1 id="device-heading" class="device-title">Lumalou Slaaptrainer</h1>
             <p id="device-summary" class="device-subtitle">Bedtijdroutine, sterrenbeloning, slaaptrainer &amp; wolk-nachtlampje</p>
+
+            <div class="quick-strip" id="quick-strip">
+              <label class="switch-row">
+                <span data-i18n="masterPower">Apparaat actief</span>
+                <input type="checkbox" switch id="toggle-master-power" checked>
+              </label>
+            </div>
+
             <dl class="device-specs">
               <div>
                 <dt data-i18n="connection">Verbinding</dt>
@@ -75,17 +90,15 @@
                 <dt data-i18n="productCode">Modelcode</dt>
                 <dd id="spec-code">GLD09</dd>
               </div>
+              <div id="spec-fw-row" hidden>
+                <dt data-i18n="firmwareLabel">Firmware / accu</dt>
+                <dd id="spec-fw">-</dd>
+              </div>
               <div>
                 <dt data-i18n="offlineLabel">Offline app</dt>
-                <dd id="spec-offline">Laden…</dd>
+                <dd id="spec-offline">Offline klaar</dd>
               </div>
             </dl>
-          </div>
-          <div class="stage-power">
-            <label class="switch-row">
-              <span data-i18n="masterPower">Apparaat actief</span>
-              <input type="checkbox" switch id="toggle-master-power" checked>
-            </label>
           </div>
         </aside>
 
@@ -94,18 +107,20 @@
     </section>
 
     <footer class="disclaimer-footer">
-      <p data-i18n="disclaimer">Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle genoemde productnamen zijn eigendom van hun respectieve eigenaren.</p>
+      <p data-i18n="disclaimer">Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle productnamen zijn eigendom van hun respectieve eigenaren.</p>
     </footer>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <dialog id="device-picker-dialog" closedby="any" aria-labelledby="picker-title">
     <div class="dialog-header">
       <h1 id="picker-title" data-i18n="chooseDevice">Kies een compatibel apparaat</h1>
       <form method="dialog">
-        <button type="submit" class="btn-icon" value="close" aria-label="Sluiten">✕</button>
+        <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
       </form>
     </div>
-    <p class="dialog-desc" data-i18n="chooseDeviceDesc">Kies een van de 16 compatibele apparaten om direct via Bluetooth te bedienen of in demo-modus te testen.</p>
+    <p class="dialog-desc" data-i18n="chooseDeviceDesc">Selecteer een van de 16 compatibele apparaten om via Bluetooth te bedienen of in demo-modus te bekijken.</p>
     <div class="device-grid" id="device-grid"></div>
   </dialog>
 
@@ -113,10 +128,10 @@
     <div class="dialog-header">
       <h1 id="log-title" data-i18n="bleLogTitle">Bluetooth protocollog</h1>
       <form method="dialog">
-        <button type="submit" class="btn-icon" value="close" aria-label="Sluiten">✕</button>
+        <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
       </form>
     </div>
-    <p class="dialog-desc" data-i18n="bleLogDesc">Live overzicht van verzonden en ontvangen BLE GATT-commando’s en MPID-pakketten.</p>
+    <p class="dialog-desc" data-i18n="bleLogDesc">Live overzicht van verzonden en ontvangen BLE-pakketten.</p>
     <div class="routine-actions" style="margin-top:0; margin-bottom:1rem;">
       <button type="button" class="btn-ghost" id="btn-ble-scan-all" data-i18n="bleScanAll">Apparaat niet zichtbaar? Scan alle BLE-apparaten</button>
     </div>

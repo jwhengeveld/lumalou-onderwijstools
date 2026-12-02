@@ -247,7 +247,18 @@ export class SmartConnectBLE extends EventTarget {
         const decrypted = await this.mpidSession.decryptPacket(packet);
         if (decrypted) {
           this.log('rx', `MPID ontvangen (${decrypted.length}B)`, decrypted);
-          if (decrypted[0] === 0x01 && decrypted.length > 2) {
+          if (decrypted[0] === 0x00 && decrypted.length >= 2) {
+            // GeneralService response: 0=VERSION, 2=BATTERY_VOLTAGE (4B LE int mV)
+            const reportId = decrypted[1];
+            const payload = decrypted.slice(2);
+            if (reportId === 0) {
+              const version = new TextDecoder().decode(payload).replace(/\0+$/, '');
+              this.dispatchEvent(new CustomEvent('device-info', { detail: { version } }));
+            } else if (reportId === 2 && payload.length >= 4) {
+              const mv = new DataView(payload.buffer, payload.byteOffset, 4).getInt32(0, true);
+              this.dispatchEvent(new CustomEvent('device-info', { detail: { batteryMv: mv } }));
+            }
+          } else if (decrypted[0] === 0x01 && decrypted.length > 2) {
             const inner = parseMagicResponse(decrypted.slice(2));
             if (inner && inner.length > 0) {
               this.dispatchEvent(new CustomEvent('magic-response', { detail: inner }));
@@ -281,6 +292,15 @@ export class SmartConnectBLE extends EventTarget {
     const inner = new Uint8Array([cmdByte & 0xff, ...payload]);
     const framed = MagicBullet.spiWrite(inner);
     await this._sendMagicEncrypted(framed, label || `CMD 0x${cmdByte.toString(16)}`);
+  }
+
+  async rebootMagicDevice() {
+    await this._sendMagicEncrypted(MagicBullet.reboot(), 'GENERAL_REBOOT');
+  }
+
+  async requestMagicDiagnostics() {
+    await this._sendMagicEncrypted(MagicBullet.requestVersion(), 'REQUEST_VERSION');
+    await this._sendMagicEncrypted(MagicBullet.readBatteryVoltage(), 'READ_BATTERY_VOLTAGE');
   }
 
   async sendMagicWandCommand(cmdShort, payload = [], label = '') {
