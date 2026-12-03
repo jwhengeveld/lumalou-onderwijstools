@@ -1,9 +1,10 @@
 /**
- * Clean Offline-First Service Worker for LumaLink
- * Caches the entire app shell locally so the app launches and controls BLE devices 100% offline.
+ * Offline-First + Network-Fresh Service Worker for LumaLink
+ * - Online: fetches fresh app shell immediately so UI updates appear on first load, and updates local cache.
+ * - Offline: serves full app shell instantly from local cache so BLE control works 100% offline.
  */
 
-const SHELL_CACHE = 'lumalink-shell-v6';
+const SHELL_CACHE = 'lumalink-shell-v7';
 const FONT_CACHE = 'lumalink-fonts-v1';
 
 const APP_SHELL_URLS = [
@@ -59,22 +60,20 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Network-first with immediate offline cache fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = (await cache.match('/index.html')) || (await cache.match('/'));
-        const networkPromise = fetch(request).then((res) => {
-          if (res && res.ok) {
-            cache.put('/index.html', res.clone());
-            cache.put('/', res.clone());
+        try {
+          const fresh = await fetch(request);
+          if (fresh && fresh.ok) {
+            cache.put('/index.html', fresh.clone());
+            cache.put('/', fresh.clone());
           }
-          return res;
-        }).catch(() => null);
-        if (cached) {
-          event.waitUntil(networkPromise);
-          return cached;
+          return fresh;
+        } catch {
+          return (await cache.match('/index.html')) || (await cache.match('/')) || new Response('Offline', { status: 503 });
         }
-        return (await networkPromise) || new Response('Offline', { status: 503 });
       })
     );
     return;
@@ -82,16 +81,15 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.open(SHELL_CACHE).then(async (cache) => {
-      const cached = await cache.match(request, { ignoreSearch: true });
-      const networkPromise = fetch(request).then((res) => {
-        if (res && res.ok) cache.put(request, res.clone());
-        return res;
-      }).catch(() => null);
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
+      try {
+        const fresh = await fetch(request);
+        if (fresh && fresh.ok) {
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      } catch {
+        return (await cache.match(request, { ignoreSearch: true })) || new Response('Offline', { status: 503 });
       }
-      return (await networkPromise) || new Response('Offline', { status: 503 });
     })
   );
 });

@@ -283,67 +283,81 @@ function applyTranslations() {
 
 function updateTopbarStatus() {
   const devName = pickLang(state.device.name, state.lang);
-  $('#active-device-label').textContent = devName;
-  $('#device-heading').textContent = devName;
-  $('#device-summary').textContent = pickLang(state.device.summary, state.lang);
-  $('#spec-code').textContent = state.device.code.toUpperCase();
-  $('#spec-protocol').textContent =
-    state.device.protocol === 'magic-bullet'
-      ? 'MagicBullet · MPID P-256'
-      : state.device.protocol === 'magic-wand'
-        ? 'MagicWand · MPID P-256'
-        : 'Classic GATT';
+  const heading = $('#device-heading');
+  if (heading) heading.textContent = devName;
+  const summary = $('#device-summary');
+  if (summary) summary.textContent = pickLang(state.device.summary, state.lang);
+  const codeEl = $('#spec-code');
+  if (codeEl) codeEl.textContent = state.device.code.toUpperCase();
+  const protoEl = $('#spec-protocol');
+  if (protoEl) {
+    protoEl.textContent =
+      state.device.protocol === 'magic-bullet'
+        ? 'MagicBullet · MPID P-256'
+        : state.device.protocol === 'magic-wand'
+          ? 'MagicWand · MPID P-256'
+          : 'Classic GATT';
+  }
 
   const btn = $('#btn-ble-connect');
   const btnText = $('#ble-btn-text');
+  const connEl = $('#spec-connection');
   if (state.connected) {
-    btn.classList.add('connected');
-    btnText.textContent = t('disconnectBle');
+    btn?.classList.add('connected');
+    if (btnText) btnText.textContent = 'BLE ✓';
     const lbl = state.nativeBle ? t('nativeBleStatus') : t('bleStatus');
-    $('#spec-connection').textContent = `${lbl} (${state.bleName})`;
+    if (connEl) connEl.textContent = `${lbl} (${state.bleName})`;
   } else {
-    btn.classList.remove('connected');
-    btnText.textContent = t('connectBle');
-    $('#spec-connection').textContent = t('demoStatus');
+    btn?.classList.remove('connected');
+    if (btnText) btnText.textContent = t('bleConnectBtn');
+    if (connEl) connEl.textContent = t('demoStatus');
   }
 
   const fwRow = $('#spec-fw-row');
   const fwEl = $('#spec-fw');
-  if (state.firmwareVersion || state.batteryMv !== null) {
-    const parts = [];
-    if (state.firmwareVersion) parts.push(`v${state.firmwareVersion}`);
-    if (state.batteryMv !== null) parts.push(`${(state.batteryMv / 1000).toFixed(2)} V`);
-    fwEl.textContent = parts.join(' · ');
-    fwRow.hidden = false;
-  } else {
-    fwRow.hidden = true;
+  if (fwRow && fwEl) {
+    if (state.firmwareVersion || state.batteryMv !== null) {
+      const parts = [];
+      if (state.firmwareVersion) parts.push(`v${state.firmwareVersion}`);
+      if (state.batteryMv !== null) parts.push(`${(state.batteryMv / 1000).toFixed(2)} V`);
+      fwEl.textContent = parts.join(' · ');
+      fwRow.hidden = false;
+    } else {
+      fwRow.hidden = true;
+    }
   }
 }
+
+const ON_SHORT = {
+  nl: 'Aan', en: 'On', de: 'An', fr: 'Actif', es: 'On', it: 'On', pt: 'On', pl: 'Wł.',
+  tr: 'Açık', sv: 'På', da: 'Til', nb: 'På', fi: 'Päällä', cs: 'Zap.', el: 'On', ru: 'Вкл',
+  zh: '开', 'zh-TW': '開', ja: 'オン', ko: '켜짐',
+};
 
 function renderQuickStrip() {
   const strip = $('#quick-strip');
   if (!strip) return;
   const isMagic = state.device.panelType === 'lumalou' || state.device.panelType === 'bunny';
   strip.innerHTML = `
-    <label class="switch-row">
-      <span>${escapeHtml(t('masterPower'))}</span>
-      <input type="checkbox" switch id="toggle-master-power" ${state.power ? 'checked' : ''}>
-    </label>
+    <button type="button" class="quick-pill" id="toggle-master-power" aria-pressed="${state.power ? 'true' : 'false'}">
+      <span class="quick-pill-dot"></span>
+      <span>${escapeHtml(state.power ? (ON_SHORT[state.lang] || 'On') : t('off'))}</span>
+    </button>
     ${isMagic ? `
-      <label class="switch-row">
-        <span>${escapeHtml(t('quickLight'))}</span>
-        <input type="checkbox" switch id="toggle-quick-light" ${state.lightOn ? 'checked' : ''}>
-      </label>
-      <label class="switch-row">
+      <button type="button" class="quick-pill" id="toggle-quick-light" aria-pressed="${state.lightOn ? 'true' : 'false'}">
+        <span class="quick-pill-dot"></span>
+        <span>${escapeHtml(t('tabLight'))}</span>
+      </button>
+      <button type="button" class="quick-pill" id="toggle-quick-audio" aria-pressed="${state.audioOn ? 'true' : 'false'}">
+        <span class="quick-pill-dot"></span>
         <span>${escapeHtml(t('quickAudio'))}</span>
-        <input type="checkbox" switch id="toggle-quick-audio" ${state.audioOn ? 'checked' : ''}>
-      </label>
+      </button>
     ` : ''}
   `;
 
-  $('#toggle-master-power')?.addEventListener('change', async (e) => {
+  $('#toggle-master-power')?.addEventListener('click', async () => {
     haptic('LIGHT');
-    state.power = e.target.checked;
+    state.power = !state.power;
     if (isMagic) {
       await ble.sendMagicBulletCommand(3, [state.power ? 1 : 0], 'SET_GLOBAL_ON');
     } else if (state.device.panelType === 'whisper') {
@@ -354,10 +368,11 @@ function renderQuickStrip() {
     renderDeviceStage();
   });
 
-  $('#toggle-quick-light')?.addEventListener('change', async (e) => {
+  $('#toggle-quick-light')?.addEventListener('click', async () => {
     haptic('LIGHT');
-    state.lightOn = e.target.checked;
+    state.lightOn = !state.lightOn;
     if (state.lightOn) {
+      state.power = true;
       await ble.sendMagicBulletCommand(60, [state.lightColorId], 'SET_LIGHT_COLOR');
       await ble.sendMagicBulletCommand(58, [state.brightness], 'SET_LED_BRIGHTNESS');
     } else {
@@ -368,10 +383,11 @@ function renderQuickStrip() {
     if (panelSwitch) panelSwitch.checked = state.lightOn;
   });
 
-  $('#toggle-quick-audio')?.addEventListener('change', async (e) => {
+  $('#toggle-quick-audio')?.addEventListener('click', async () => {
     haptic('LIGHT');
-    state.audioOn = e.target.checked;
+    state.audioOn = !state.audioOn;
     if (state.audioOn) {
+      state.power = true;
       await ble.sendMagicBulletCommand(63, [state.audioModeId], 'PLAY_AUDIO');
       await ble.sendMagicBulletCommand(55, [state.volume], 'SET_VOLUME');
     } else {
@@ -381,38 +397,6 @@ function renderQuickStrip() {
     const panelSwitch = $('#sw-audio-on');
     if (panelSwitch) panelSwitch.checked = state.audioOn;
   });
-
-  const homeScenes = $('#home-scenes');
-  if (homeScenes) {
-    if (isMagic) {
-      homeScenes.innerHTML = `
-        <h2 class="home-scenes-title">${escapeHtml(t('quickScenes'))}</h2>
-        <div class="scene-grid">
-          <button type="button" class="scene-btn" data-scene="bedtime">
-            <span class="scene-icon">🌙</span>
-            <span>${escapeHtml(t('sceneBedtime'))}</span>
-          </button>
-          <button type="button" class="scene-btn" data-scene="story">
-            <span class="scene-icon">📖</span>
-            <span>${escapeHtml(t('sceneStory'))}</span>
-          </button>
-          <button type="button" class="scene-btn" data-scene="nightglow">
-            <span class="scene-icon">🔴</span>
-            <span>${escapeHtml(t('sceneNightGlow'))}</span>
-          </button>
-          <button type="button" class="scene-btn" data-scene="alloff">
-            <span class="scene-icon">💤</span>
-            <span>${escapeHtml(t('sceneAllOff'))}</span>
-          </button>
-        </div>
-      `;
-      $$('.scene-btn', homeScenes).forEach((btn) => {
-        btn.addEventListener('click', () => applyQuickScene(btn.dataset.scene));
-      });
-    } else {
-      homeScenes.innerHTML = '';
-    }
-  }
 }
 
 function renderDeviceStage() {
@@ -487,8 +471,9 @@ function renderDeviceStage() {
   stage.innerHTML = `
     <div class="stage-glow" style="background:${colorObj.hex}; opacity:${glowOpacity.toFixed(2)};"></div>
     ${svg}
-    <div class="stage-status-line">${escapeHtml(statusLine)}</div>
   `;
+  const liveStatus = $('#stage-live-status');
+  if (liveStatus) liveStatus.textContent = statusLine;
 
   renderQuickStrip();
 }
@@ -549,7 +534,6 @@ function getMobileNavItems() {
   const pt = state.device.panelType;
   if (pt === 'lumalou') {
     return [
-      { id: 'home', label: t('tabHome') },
       { id: 'soother', label: t('tabLight') },
       { id: 'routines', label: t('subRoutines') },
       { id: 'schedule', label: t('subSchedule') },
@@ -558,28 +542,30 @@ function getMobileNavItems() {
   }
   if (pt === 'bunny') {
     return [
-      { id: 'home', label: t('tabHome') },
       { id: 'soother', label: t('tabLight') },
       { id: 'schedule', label: t('subSchedule') },
     ];
   }
-  return [
-    { id: 'home', label: t('tabHome') },
-    { id: 'controls', label: t('tabControls') },
-  ];
+  return [];
 }
 
 function renderBottomNav() {
   const nav = $('#bottom-nav');
   if (!nav) return;
   const items = getMobileNavItems();
-  if (!items.some((it) => it.id === state.mobileTab)) {
-    state.mobileTab = 'home';
+  if (!items.length) {
+    nav.hidden = true;
+    nav.innerHTML = '';
+    return;
+  }
+  nav.hidden = false;
+  if (!items.some((it) => it.id === state.activeSubtab)) {
+    state.activeSubtab = items[0].id;
   }
 
   nav.innerHTML = items.map((it) => `
-    <button type="button" class="bottom-nav-btn" data-mtab="${it.id}" aria-current="${it.id === state.mobileTab ? 'page' : 'false'}">
-      ${TAB_ICONS[it.id] || ''}
+    <button type="button" class="bottom-nav-btn" data-mtab="${it.id}" aria-current="${it.id === state.activeSubtab ? 'page' : 'false'}">
+      <span class="nav-icon-pill">${TAB_ICONS[it.id] || ''}</span>
       <span>${escapeHtml(it.label)}</span>
     </button>
   `).join('');
@@ -587,21 +573,12 @@ function renderBottomNav() {
   $$('.bottom-nav-btn', nav).forEach((btn) => {
     btn.addEventListener('click', () => {
       haptic('LIGHT');
-      const next = btn.dataset.mtab;
-      state.mobileTab = next;
-      if (next !== 'home' && next !== 'controls') {
-        state.activeSubtab = next;
-      }
+      state.activeSubtab = btn.dataset.mtab;
       renderControls();
       renderBottomNav();
       window.scrollTo({ top: 0, behavior: 'instant' });
     });
   });
-
-  const layout = $('.device-layout');
-  if (layout) {
-    layout.dataset.mobileView = state.mobileTab === 'home' ? 'home' : 'screen';
-  }
 }
 
 function renderControls() {
@@ -614,10 +591,6 @@ function renderControls() {
     renderWhisperControls(root);
   } else {
     renderClassicControls(root);
-  }
-  const layout = $('.device-layout');
-  if (layout) {
-    layout.dataset.mobileView = state.mobileTab === 'home' ? 'home' : 'screen';
   }
 }
 
@@ -676,7 +649,7 @@ function renderMagicBulletControls(root, isLumalou) {
 function buildSootherHtml(isLumalou) {
   const colors = isLumalou ? LUMA_LIGHT_COLORS : LUMA_LIGHT_COLORS.filter((c) => [0, 2, 4, 7].includes(c.id));
   return `
-    <section class="control-section desktop-only-scenes">
+    <section class="control-section">
       <div class="section-head">
         <h2>${escapeHtml(t('quickScenes'))}</h2>
       </div>
@@ -1448,6 +1421,29 @@ function buildClockHtml() {
         <button type="button" class="btn-ghost" id="btn-refresh-device">${escapeHtml(t('refreshDevice'))}</button>
         <button type="button" class="btn-ghost" id="btn-reboot-device">${escapeHtml(t('rebootDevice'))}</button>
       </div>
+    </section>
+
+    <section class="control-section mobile-specs-card">
+      <dl class="device-specs" style="margin:0; padding:0; border:none;">
+        <div>
+          <dt>${escapeHtml(t('connection'))}</dt>
+          <dd>${escapeHtml(state.connected ? `${state.nativeBle ? t('nativeBleStatus') : t('bleStatus')} (${state.bleName})` : t('demoStatus'))}</dd>
+        </div>
+        <div>
+          <dt>${escapeHtml(t('protocol'))}</dt>
+          <dd>${state.device.protocol === 'magic-bullet' ? 'MagicBullet · MPID P-256' : state.device.protocol === 'magic-wand' ? 'MagicWand · MPID P-256' : 'Classic GATT'}</dd>
+        </div>
+        <div>
+          <dt>${escapeHtml(t('productCode'))}</dt>
+          <dd>${state.device.code.toUpperCase()}</dd>
+        </div>
+        ${(state.firmwareVersion || state.batteryMv !== null) ? `
+          <div>
+            <dt>${escapeHtml(t('firmwareLabel'))}</dt>
+            <dd>${escapeHtml([state.firmwareVersion ? `v${state.firmwareVersion}` : '', state.batteryMv !== null ? `${(state.batteryMv / 1000).toFixed(2)} V` : ''].filter(Boolean).join(' · '))}</dd>
+          </div>
+        ` : ''}
+      </dl>
     </section>
   `;
 }

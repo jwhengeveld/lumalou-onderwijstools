@@ -75,7 +75,7 @@ export const I18N = {
     disclaimer: 'Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle productnamen zijn eigendom van hun respectieve eigenaren.',
     subSoother: 'Licht & geluid',
     subRoutines: 'Routines',
-    subSchedule: 'Schema & wekker',
+    subSchedule: 'Schema',
     subClock: 'Klok & extra',
     lightSection: 'Nachtlamp & lichtkleur',
     brightness: 'Helderheid',
