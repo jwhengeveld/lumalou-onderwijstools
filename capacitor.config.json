@@ -1,0 +1,23 @@
+{
+  "appId": "app.onderwijstools.lumalink",
+  "appName": "LumaLink",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0b1222"
+    },
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Scanning for LumaLink devices...",
+        "cancel": "Cancel",
+        "availableDevices": "Available devices",
+        "noDeviceFound": "No compatible device found"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "lumalink-app",
+  "version": "3.0.0",
+  "description": "LumaLink — Independent Bluetooth Bedtime Companion (Web, Android, iOS)",
+  "private": true,
+  "scripts": {
+    "sync:web": "node scripts/sync-www.mjs",
+    "cap:sync": "npm run sync:web && npx cap sync",
+    "android:apk": "npm run cap:sync && JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./android/gradlew -p android assembleDebug assembleRelease",
+    "ios:open": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^7.3.2",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/ios": "^7.6.11",
+    "@capacitor/status-bar": "^7.0.6"
+  }
+}

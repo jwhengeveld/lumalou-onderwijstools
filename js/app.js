@@ -9,9 +9,10 @@ import {
   ALARM_SFX_OPTIONS,
   NAP_DURATION_OPTIONS,
   WEEKDAYS,
+  getWeekdayName,
   LUMA_BUILTIN_SONGS,
 } from './devices-catalog.js';
-import { I18N, LANGUAGES, pickLang } from './i18n.js';
+import { I18N, LANGUAGES, matchSupportedLang, pickLang } from './i18n.js';
 import { SmartConnectBLE } from './ble-engine.js';
 import {
   toBcd,
@@ -20,15 +21,17 @@ import {
   parseLumaGlobalState,
 } from './mpid-crypto.js';
 
+const STORAGE_KEY = 'lumalink_state_v3';
+
 function detectInitialLang() {
   try {
     const saved = localStorage.getItem('sc_lang');
     if (saved && I18N[saved]) return saved;
-  } catch { /* ignore storage errors */ }
+  } catch { /* ignore */ }
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language || 'nl'];
   for (const l of langs) {
-    const code = String(l).slice(0, 2).toLowerCase();
-    if (I18N[code]) return code;
+    const matched = matchSupportedLang(l);
+    if (matched) return matched;
   }
   return 'nl';
 }
@@ -39,7 +42,7 @@ function makeDefaultDaySchedules() {
     enabled: true,
     bedtime: '19:30',
     wakeTime: '07:00',
-    alarmOffsetId: 0, // 0 = at wake, 9 = off
+    alarmOffsetId: 0,
   }));
 }
 
@@ -60,19 +63,42 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function haptic(style = 'LIGHT') {
+  try {
+    const Haptics = window.Capacitor?.Plugins?.Haptics;
+    if (Haptics?.impact) {
+      Haptics.impact({ style });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(style === 'MEDIUM' ? 18 : 10);
+    }
+  } catch { /* ignore */ }
+}
+
+async function initNativeChrome() {
+  try {
+    const StatusBar = window.Capacitor?.Plugins?.StatusBar;
+    if (StatusBar) {
+      await StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+      await StatusBar.setBackgroundColor({ color: '#0b1222' }).catch(() => {});
+    }
+  } catch { /* ignore */ }
+}
+
 const ble = new SmartConnectBLE();
 
 const state = {
   lang: detectInitialLang(),
   device: DEVICE_CATALOG[0],
   connected: false,
+  nativeBle: false,
   bleName: '',
   firmwareVersion: '',
   batteryMv: null,
   activeSubtab: 'soother',
   selectedRoutineDay: new Date().getDay(),
   power: true,
-  // Lumalou / Bunny
   lightOn: true,
   lightColorId: 7,
   brightness: 6,
@@ -82,7 +108,6 @@ const state = {
   volume: 5,
   durationId: 1,
   playlist: [1, 2, 3, 8, 9, 13],
-  // Routines
   routineModeOn: true,
   dayRoutines: makeDefaultDayRoutines(),
   routineProgress: 2,
@@ -90,19 +115,16 @@ const state = {
   taskRewardSfx: true,
   routineRewardSfx: true,
   routineVolume: 6,
-  // Schedule & Alarms
   r2rEnabled: true,
   alarmSfxId: 0,
   schedules: makeDefaultDaySchedules(),
   napDurationId: 4,
   napAlarmId: 0,
   napActive: false,
-  // Clock & Advanced
   clockDisplayOn: true,
   clock24h: true,
   clockBrightness: 5,
   prescaler: 0,
-  // Whisper
   whisper: {
     cryEnabled: true,
     checkLight: false,
@@ -113,7 +135,6 @@ const state = {
     audioModeId: 0,
     volume: 5,
   },
-  // Classic
   classic: {
     speed: 0,
     mobile: false,
@@ -126,8 +147,64 @@ const state = {
   },
 };
 
-const t = (key) => I18N[state.lang]?.[key] || I18N.en[key] || key;
+function persistState() {
+  try {
+    const snapshot = {
+      deviceCode: state.device.code,
+      lightColorId: state.lightColorId,
+      brightness: state.brightness,
+      lightDurationId: state.lightDurationId,
+      audioModeId: state.audioModeId,
+      volume: state.volume,
+      durationId: state.durationId,
+      playlist: state.playlist,
+      routineModeOn: state.routineModeOn,
+      dayRoutines: state.dayRoutines,
+      routineMusicOn: state.routineMusicOn,
+      taskRewardSfx: state.taskRewardSfx,
+      routineRewardSfx: state.routineRewardSfx,
+      routineVolume: state.routineVolume,
+      r2rEnabled: state.r2rEnabled,
+      alarmSfxId: state.alarmSfxId,
+      schedules: state.schedules,
+      napDurationId: state.napDurationId,
+      napAlarmId: state.napAlarmId,
+      clockDisplayOn: state.clockDisplayOn,
+      clock24h: state.clock24h,
+      clockBrightness: state.clockBrightness,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  } catch { /* ignore */ }
+}
 
+function hydrateState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved.deviceCode) {
+      const found = DEVICE_CATALOG.find((d) => d.code === saved.deviceCode);
+      if (found) {
+        state.device = found;
+        ble.activeCatalogDevice = found;
+      }
+    }
+    const keys = [
+      'lightColorId', 'brightness', 'lightDurationId', 'audioModeId', 'volume', 'durationId',
+      'routineModeOn', 'routineMusicOn', 'taskRewardSfx', 'routineRewardSfx', 'routineVolume',
+      'r2rEnabled', 'alarmSfxId', 'napDurationId', 'napAlarmId',
+      'clockDisplayOn', 'clock24h', 'clockBrightness',
+    ];
+    for (const k of keys) {
+      if (saved[k] !== undefined) state[k] = saved[k];
+    }
+    if (Array.isArray(saved.playlist)) state.playlist = saved.playlist.slice(0, 12);
+    if (Array.isArray(saved.dayRoutines) && saved.dayRoutines.length === 7) state.dayRoutines = saved.dayRoutines;
+    if (Array.isArray(saved.schedules) && saved.schedules.length === 7) state.schedules = saved.schedules;
+  } catch { /* ignore */ }
+}
+
+const t = (key) => I18N[state.lang]?.[key] || I18N.en[key] || key;
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -140,7 +217,7 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.hidden = true;
-  }, 2200);
+  }, 2400);
 }
 
 function escapeHtml(str) {
@@ -185,10 +262,10 @@ function formatLiveClock() {
 function applyTranslations() {
   document.documentElement.lang = state.lang;
   document.title = t('appTitle');
-  const langSelect = $('#select-lang');
-  if (langSelect && langSelect.value !== state.lang) {
-    langSelect.value = state.lang;
-  }
+  const langObj = LANGUAGES.find((l) => l.code === state.lang) || LANGUAGES[0];
+  const shortEl = $('#active-lang-short');
+  if (shortEl) shortEl.textContent = langObj.short;
+
   $$('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(key);
@@ -196,6 +273,7 @@ function applyTranslations() {
   updateTopbarStatus();
   renderDeviceStage();
   renderDevicePicker();
+  renderLangPicker();
   renderControls();
   renderBleLogs();
   updateOfflineBadge();
@@ -219,7 +297,8 @@ function updateTopbarStatus() {
   if (state.connected) {
     btn.classList.add('connected');
     btnText.textContent = t('disconnectBle');
-    $('#spec-connection').textContent = `${t('bleStatus')} (${state.bleName})`;
+    const lbl = state.nativeBle ? t('nativeBleStatus') : t('bleStatus');
+    $('#spec-connection').textContent = `${lbl} (${state.bleName})`;
   } else {
     btn.classList.remove('connected');
     btnText.textContent = t('connectBle');
@@ -261,6 +340,7 @@ function renderQuickStrip() {
   `;
 
   $('#toggle-master-power')?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.power = e.target.checked;
     if (isMagic) {
       await ble.sendMagicBulletCommand(3, [state.power ? 1 : 0], 'SET_GLOBAL_ON');
@@ -273,6 +353,7 @@ function renderQuickStrip() {
   });
 
   $('#toggle-quick-light')?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.lightOn = e.target.checked;
     if (state.lightOn) {
       await ble.sendMagicBulletCommand(60, [state.lightColorId], 'SET_LIGHT_COLOR');
@@ -286,6 +367,7 @@ function renderQuickStrip() {
   });
 
   $('#toggle-quick-audio')?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.audioOn = e.target.checked;
     if (state.audioOn) {
       await ble.sendMagicBulletCommand(63, [state.audioModeId], 'PLAY_AUDIO');
@@ -389,11 +471,43 @@ function renderDevicePicker() {
 
   $$('.device-option', grid).forEach((btn) => {
     btn.addEventListener('click', () => {
+      haptic('LIGHT');
       ble.selectDemoDevice(btn.dataset.code);
       $('#device-picker-dialog')?.close();
     });
   });
 }
+
+function renderLangPicker() {
+  const grid = $('#lang-grid');
+  if (!grid) return;
+  grid.innerHTML = LANGUAGES.map((l) => `
+    <button type="button" class="lang-option" data-lang="${l.code}" aria-current="${l.code === state.lang ? 'true' : 'false'}">
+      <span class="lang-option-name">${escapeHtml(l.label)}</span>
+      <span class="lang-option-region">${escapeHtml(l.region)}</span>
+    </button>
+  `).join('');
+
+  $$('.lang-option', grid).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      haptic('LIGHT');
+      const next = btn.dataset.lang;
+      if (I18N[next]) {
+        state.lang = next;
+        try { localStorage.setItem('sc_lang', next); } catch { /* ignore */ }
+        applyTranslations();
+        $('#lang-dialog')?.close();
+      }
+    });
+  });
+}
+
+const TAB_ICONS = {
+  soother: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a5.5 5.5 0 0 0-3 10.1V15a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1.9A5.5 5.5 0 0 0 10 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 18h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  routines: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.7l5-.7L10 2.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  schedule: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.5V11l2.5 1.5M4.5 4L2.5 6M15.5 4l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  clock: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="currentColor"/></svg>',
+};
 
 function renderControls() {
   const root = $('#controls-root');
@@ -429,27 +543,24 @@ function renderMagicBulletControls(root, isLumalou) {
     <div class="subtab-bar" role="tablist">
       ${tabs.map((tb) => `
         <button type="button" class="subtab-btn" role="tab" data-subtab="${tb.id}" aria-selected="${tb.id === state.activeSubtab ? 'true' : 'false'}">
-          ${escapeHtml(tb.label)}
+          ${TAB_ICONS[tb.id] || ''}
+          <span>${escapeHtml(tb.label)}</span>
         </button>
       `).join('')}
     </div>
   `;
 
   let bodyHtml = '';
-  if (state.activeSubtab === 'soother') {
-    bodyHtml = buildSootherHtml(isLumalou);
-  } else if (state.activeSubtab === 'routines') {
-    bodyHtml = buildRoutinesHtml();
-  } else if (state.activeSubtab === 'schedule') {
-    bodyHtml = buildScheduleHtml();
-  } else if (state.activeSubtab === 'clock') {
-    bodyHtml = buildClockHtml();
-  }
+  if (state.activeSubtab === 'soother') bodyHtml = buildSootherHtml(isLumalou);
+  else if (state.activeSubtab === 'routines') bodyHtml = buildRoutinesHtml();
+  else if (state.activeSubtab === 'schedule') bodyHtml = buildScheduleHtml();
+  else if (state.activeSubtab === 'clock') bodyHtml = buildClockHtml();
 
   root.innerHTML = tabBar + bodyHtml;
 
   $$('.subtab-btn', root).forEach((btn) => {
     btn.addEventListener('click', () => {
+      haptic('LIGHT');
       state.activeSubtab = btn.dataset.subtab;
       renderControls();
     });
@@ -464,6 +575,30 @@ function renderMagicBulletControls(root, isLumalou) {
 function buildSootherHtml(isLumalou) {
   const colors = isLumalou ? LUMA_LIGHT_COLORS : LUMA_LIGHT_COLORS.filter((c) => [0, 2, 4, 7].includes(c.id));
   return `
+    <section class="control-section">
+      <div class="section-head">
+        <h2>${escapeHtml(t('quickScenes'))}</h2>
+      </div>
+      <div class="scene-grid">
+        <button type="button" class="scene-btn" data-scene="bedtime">
+          <span class="scene-icon">🌙</span>
+          <span>${escapeHtml(t('sceneBedtime'))}</span>
+        </button>
+        <button type="button" class="scene-btn" data-scene="story">
+          <span class="scene-icon">📖</span>
+          <span>${escapeHtml(t('sceneStory'))}</span>
+        </button>
+        <button type="button" class="scene-btn" data-scene="nightglow">
+          <span class="scene-icon">🔴</span>
+          <span>${escapeHtml(t('sceneNightGlow'))}</span>
+        </button>
+        <button type="button" class="scene-btn" data-scene="alloff">
+          <span class="scene-icon">💤</span>
+          <span>${escapeHtml(t('sceneAllOff'))}</span>
+        </button>
+      </div>
+    </section>
+
     <section class="control-section">
       <div class="section-head">
         <h2>${escapeHtml(t('lightSection'))}</h2>
@@ -555,8 +690,66 @@ function buildSootherHtml(isLumalou) {
   `;
 }
 
+async function applyQuickScene(scene) {
+  haptic('MEDIUM');
+  if (scene === 'bedtime') {
+    state.power = true;
+    state.lightOn = true;
+    state.lightColorId = 7;
+    state.brightness = 4;
+    state.lightDurationId = 2; // 60m
+    state.audioOn = true;
+    state.audioModeId = 2; // Pink noise
+    state.volume = 4;
+    state.durationId = 2; // 60m
+    await ble.sendMagicBulletCommand(3, [1], 'SET_GLOBAL_ON');
+    await ble.sendMagicBulletCommand(60, [7], 'SET_LIGHT_COLOR');
+    await ble.sendMagicBulletCommand(58, [4], 'SET_LED_BRIGHTNESS');
+    await ble.sendMagicBulletCommand(108, [2], 'SET_SOOTHER_MODE_LIGHT_DURATION');
+    await ble.sendMagicBulletCommand(66, [2], 'SET_PLAYLIST_DURATION');
+    await ble.sendMagicBulletCommand(55, [4], 'SET_VOLUME');
+    await ble.sendMagicBulletCommand(63, [2], 'PLAY_AUDIO');
+  } else if (scene === 'story') {
+    state.power = true;
+    state.lightOn = true;
+    state.lightColorId = 2; // Warm yellow
+    state.brightness = 7;
+    state.lightDurationId = 1; // 30m
+    state.audioOn = false;
+    await ble.sendMagicBulletCommand(3, [1], 'SET_GLOBAL_ON');
+    await ble.sendMagicBulletCommand(60, [2], 'SET_LIGHT_COLOR');
+    await ble.sendMagicBulletCommand(58, [7], 'SET_LED_BRIGHTNESS');
+    await ble.sendMagicBulletCommand(108, [1], 'SET_SOOTHER_MODE_LIGHT_DURATION');
+    await ble.sendMagicBulletCommand(56, [], 'TURN_OFF_AUDIO');
+  } else if (scene === 'nightglow') {
+    state.power = true;
+    state.lightOn = true;
+    state.lightColorId = 1; // Soft red (sleep-friendly)
+    state.brightness = 2;
+    state.lightDurationId = 4; // Continuous
+    await ble.sendMagicBulletCommand(3, [1], 'SET_GLOBAL_ON');
+    await ble.sendMagicBulletCommand(60, [1], 'SET_LIGHT_COLOR');
+    await ble.sendMagicBulletCommand(58, [2], 'SET_LED_BRIGHTNESS');
+    await ble.sendMagicBulletCommand(108, [4], 'SET_SOOTHER_MODE_LIGHT_DURATION');
+  } else if (scene === 'alloff') {
+    state.lightOn = false;
+    state.audioOn = false;
+    await ble.sendMagicBulletCommand(62, [], 'TURN_OFF_CLOUD_BACKLIGHT');
+    await ble.sendMagicBulletCommand(56, [], 'TURN_OFF_AUDIO');
+  }
+  persistState();
+  renderDeviceStage();
+  renderControls();
+  showToast(t('toastSceneApplied'));
+}
+
 function wireSootherEvents(root) {
+  $$('.scene-btn', root).forEach((btn) => {
+    btn.addEventListener('click', () => applyQuickScene(btn.dataset.scene));
+  });
+
   $('#sw-light-on', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.lightOn = e.target.checked;
     if (state.lightOn) {
       await ble.sendMagicBulletCommand(60, [state.lightColorId], 'SET_LIGHT_COLOR');
@@ -569,6 +762,7 @@ function wireSootherEvents(root) {
 
   $('#sel-light-dur', root)?.addEventListener('change', async (e) => {
     state.lightDurationId = Number(e.target.value);
+    persistState();
     await ble.sendMagicBulletCommand(108, [state.lightDurationId], 'SET_SOOTHER_MODE_LIGHT_DURATION');
     showToast(t('toastSaved'));
   });
@@ -581,13 +775,16 @@ function wireSootherEvents(root) {
   });
   $('#rng-brightness', root)?.addEventListener('change', async () => {
     state.lightOn = true;
+    persistState();
     await ble.sendMagicBulletCommand(58, [state.brightness], 'SET_LED_BRIGHTNESS');
   });
 
   $$('.swatch-btn', root).forEach((btn) => {
     btn.addEventListener('click', async () => {
+      haptic('LIGHT');
       state.lightColorId = Number(btn.dataset.color);
       state.lightOn = true;
+      persistState();
       $$('.swatch-btn', root).forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
       const sw = $('#sw-light-on', root);
       if (sw) sw.checked = true;
@@ -597,6 +794,7 @@ function wireSootherEvents(root) {
   });
 
   $('#sw-audio-on', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.audioOn = e.target.checked;
     if (state.audioOn) {
       await ble.sendMagicBulletCommand(63, [state.audioModeId], 'PLAY_AUDIO');
@@ -610,6 +808,7 @@ function wireSootherEvents(root) {
   $('#sel-audio-mode', root)?.addEventListener('change', async (e) => {
     state.audioModeId = Number(e.target.value);
     state.audioOn = true;
+    persistState();
     const sw = $('#sw-audio-on', root);
     if (sw) sw.checked = true;
     await ble.sendMagicBulletCommand(63, [state.audioModeId], 'PLAY_AUDIO');
@@ -622,45 +821,49 @@ function wireSootherEvents(root) {
     $('#lbl-volume', root).textContent = `${state.volume}/9`;
   });
   $('#rng-volume', root)?.addEventListener('change', async () => {
+    persistState();
     await ble.sendMagicBulletCommand(55, [state.volume], 'SET_VOLUME');
     renderDeviceStage();
   });
 
   $('#sel-audio-dur', root)?.addEventListener('change', async (e) => {
     state.durationId = Number(e.target.value);
+    persistState();
     await ble.sendMagicBulletCommand(66, [state.durationId], 'SET_PLAYLIST_DURATION');
     showToast(t('toastSaved'));
   });
 
   $$('.song-chip', root).forEach((btn) => {
     btn.addEventListener('click', () => {
+      haptic('LIGHT');
       const id = Number(btn.dataset.song);
       const idx = state.playlist.indexOf(id);
-      if (idx !== -1) {
-        state.playlist.splice(idx, 1);
-      } else if (state.playlist.length < 12) {
-        state.playlist.push(id);
-      }
+      if (idx !== -1) state.playlist.splice(idx, 1);
+      else if (state.playlist.length < 12) state.playlist.push(id);
+      persistState();
       renderControls();
     });
   });
 
   $('#btn-save-playlist', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const padded = [...state.playlist.slice(0, 12)];
     while (padded.length < 12) padded.push(0);
     await ble.sendMagicBulletCommand(64, padded, 'SET_MUSIC_PLAYLIST');
+    persistState();
     showToast(t('toastSaved'));
   });
 
   $('#btn-clear-playlist', root)?.addEventListener('click', () => {
+    haptic('LIGHT');
     state.playlist = [];
+    persistState();
     renderControls();
   });
 }
 
 function buildRoutinesHtml() {
   const day = state.dayRoutines[state.selectedRoutineDay];
-  const weekday = WEEKDAYS[state.selectedRoutineDay];
   return `
     <section class="control-section">
       <div class="section-head">
@@ -683,12 +886,12 @@ function buildRoutinesHtml() {
     <section class="control-section">
       <div class="section-head">
         <h2>${escapeHtml(t('routineSection'))}</h2>
-        <span class="section-value">${escapeHtml(pickLang(weekday.full, state.lang))}</span>
+        <span class="section-value">${escapeHtml(getWeekdayName(state.selectedRoutineDay, state.lang, 'long'))}</span>
       </div>
       <div class="day-pills">
         ${WEEKDAYS.map((d) => `
           <button type="button" class="day-pill" data-rday="${d.idx}" aria-pressed="${d.idx === state.selectedRoutineDay ? 'true' : 'false'}">
-            ${escapeHtml(pickLang(d.short, state.lang))}
+            ${escapeHtml(getWeekdayName(d.idx, state.lang, 'short'))}
           </button>
         `).join('')}
       </div>
@@ -752,11 +955,14 @@ function buildRoutinesHtml() {
 
 function wireRoutineEvents(root) {
   $('#sw-routine-mode', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.routineModeOn = e.target.checked;
+    persistState();
     await ble.sendMagicBulletCommand(88, [state.routineModeOn ? 1 : 0], 'SET_ROUTINE_MODE_STATUS');
   });
 
   $('#btn-start-routine', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     state.routineProgress = 0;
     await ble.sendMagicBulletCommand(123, [], 'START_ROUTINE_MODE');
     renderDeviceStage();
@@ -765,6 +971,7 @@ function wireRoutineEvents(root) {
 
   $$('[data-rctrl]', root).forEach((btn) => {
     btn.addEventListener('click', async () => {
+      haptic('LIGHT');
       const action = Number(btn.dataset.rctrl);
       const maxTasks = state.dayRoutines[state.selectedRoutineDay].tasks.length;
       if (action === 1) state.routineProgress = Math.min(maxTasks, state.routineProgress + 1);
@@ -778,6 +985,7 @@ function wireRoutineEvents(root) {
 
   $$('.day-pill', root).forEach((btn) => {
     btn.addEventListener('click', () => {
+      haptic('LIGHT');
       state.selectedRoutineDay = Number(btn.dataset.rday);
       renderControls();
       renderDeviceStage();
@@ -786,31 +994,39 @@ function wireRoutineEvents(root) {
 
   const day = state.dayRoutines[state.selectedRoutineDay];
   $('#sw-rday-enabled', root)?.addEventListener('change', (e) => {
+    haptic('LIGHT');
     day.enabled = e.target.checked;
+    persistState();
   });
   $('#inp-rday-time', root)?.addEventListener('change', (e) => {
     day.startTime = e.target.value || '19:00';
+    persistState();
   });
 
   $$('.routine-item', root).forEach((btn) => {
     btn.addEventListener('click', () => {
+      haptic('LIGHT');
       const id = Number(btn.dataset.task);
       const idx = day.tasks.indexOf(id);
       if (idx !== -1) day.tasks.splice(idx, 1);
       else day.tasks.push(id);
+      persistState();
       renderControls();
       renderDeviceStage();
     });
   });
 
   $('#btn-save-day-routine', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const wd = WEEKDAYS[state.selectedRoutineDay];
     const bytes = encodeDayRoutineBytes(day.enabled ? day.startTime : null, day.tasks);
     await ble.sendMagicBulletCommand(wd.cmd, Array.from(bytes), `SET_ROUTINE_DAY_${wd.idx}`);
+    persistState();
     showToast(t('toastSaved'));
   });
 
   $('#btn-copy-all-routines', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     for (let i = 0; i < 7; i++) {
       state.dayRoutines[i].enabled = day.enabled;
       state.dayRoutines[i].startTime = day.startTime;
@@ -818,6 +1034,7 @@ function wireRoutineEvents(root) {
       const bytes = encodeDayRoutineBytes(day.enabled ? day.startTime : null, day.tasks);
       await ble.sendMagicBulletCommand(WEEKDAYS[i].cmd, Array.from(bytes), `SET_ROUTINE_DAY_${i}`);
     }
+    persistState();
     showToast(t('toastCopied'));
   });
 
@@ -828,18 +1045,22 @@ function wireRoutineEvents(root) {
       state.taskRewardSfx ? 1 : 0,
       state.routineRewardSfx ? 1 : 0,
     ]);
+    persistState();
     await ble.sendMagicBulletCommand(105, Array.from(flags), 'SET_ROUTINE_MUSIC_STATUS');
   };
 
   $('#sw-rmusic', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.routineMusicOn = e.target.checked;
     await sendRoutineAudioFlags();
   });
   $('#sw-rtask-sfx', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.taskRewardSfx = e.target.checked;
     await sendRoutineAudioFlags();
   });
   $('#sw-rfin-sfx', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.routineRewardSfx = e.target.checked;
     await sendRoutineAudioFlags();
   });
@@ -849,6 +1070,7 @@ function wireRoutineEvents(root) {
     $('#lbl-rvol', root).textContent = `${state.routineVolume}/9`;
   });
   $('#rng-rvol', root)?.addEventListener('change', async () => {
+    persistState();
     await ble.sendMagicBulletCommand(119, [state.routineVolume], 'SET_ROUTINE_MODE_VOLUME');
   });
 }
@@ -878,22 +1100,19 @@ function buildScheduleHtml() {
         <span>${escapeHtml(t('colAlarm'))}</span>
       </div>
       <div class="schedule-table">
-        ${state.schedules.map((s) => {
-          const wd = WEEKDAYS[s.dayIdx];
-          return `
-            <div class="schedule-row ${s.enabled ? '' : 'disabled'}" data-sday="${s.dayIdx}">
-              <label class="schedule-day-toggle">
-                <input type="checkbox" class="sday-enable" ${s.enabled ? 'checked' : ''}>
-                <span>${escapeHtml(pickLang(wd.full, state.lang))}</span>
-              </label>
-              <input type="time" class="time-input sday-bed" value="${s.bedtime}" aria-label="${escapeHtml(t('colBedtime'))}">
-              <input type="time" class="time-input sday-wake" value="${s.wakeTime}" aria-label="${escapeHtml(t('colWake'))}">
-              <select class="select-input sday-alarm" aria-label="${escapeHtml(t('colAlarm'))}">
-                ${ALARM_OFFSET_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === s.alarmOffsetId ? 'selected' : ''}>${escapeHtml(pickLang(o, state.lang))}</option>`).join('')}
-              </select>
-            </div>
-          `;
-        }).join('')}
+        ${state.schedules.map((s) => `
+          <div class="schedule-row ${s.enabled ? '' : 'disabled'}" data-sday="${s.dayIdx}">
+            <label class="schedule-day-toggle">
+              <input type="checkbox" class="sday-enable" ${s.enabled ? 'checked' : ''}>
+              <span>${escapeHtml(getWeekdayName(s.dayIdx, state.lang, 'long'))}</span>
+            </label>
+            <input type="time" class="time-input sday-bed" value="${s.bedtime}" aria-label="${escapeHtml(t('colBedtime'))}">
+            <input type="time" class="time-input sday-wake" value="${s.wakeTime}" aria-label="${escapeHtml(t('colWake'))}">
+            <select class="select-input sday-alarm" aria-label="${escapeHtml(t('colAlarm'))}">
+              ${ALARM_OFFSET_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === s.alarmOffsetId ? 'selected' : ''}>${escapeHtml(pickLang(o, state.lang))}</option>`).join('')}
+            </select>
+          </div>
+        `).join('')}
       </div>
       <div class="routine-actions">
         <button type="button" class="btn-primary" id="btn-save-schedule">${escapeHtml(t('saveSchedule'))}</button>
@@ -931,12 +1150,15 @@ function buildScheduleHtml() {
 
 function wireScheduleEvents(root) {
   $('#sw-r2r-enable', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     state.r2rEnabled = e.target.checked;
+    persistState();
     await ble.sendMagicBulletCommand(68, [state.r2rEnabled ? 1 : 0], 'SET_R2R_STATUS');
   });
 
   $('#sel-alarm-sfx', root)?.addEventListener('change', (e) => {
     state.alarmSfxId = Number(e.target.value);
+    persistState();
   });
 
   $$('.schedule-row', root).forEach((row) => {
@@ -945,19 +1167,24 @@ function wireScheduleEvents(root) {
     $('.sday-enable', row)?.addEventListener('change', (e) => {
       s.enabled = e.target.checked;
       row.classList.toggle('disabled', !s.enabled);
+      persistState();
     });
     $('.sday-bed', row)?.addEventListener('change', (e) => {
       s.bedtime = e.target.value || '19:30';
+      persistState();
     });
     $('.sday-wake', row)?.addEventListener('change', (e) => {
       s.wakeTime = e.target.value || '07:00';
+      persistState();
     });
     $('.sday-alarm', row)?.addEventListener('change', (e) => {
       s.alarmOffsetId = Number(e.target.value);
+      persistState();
     });
   });
 
   $('#btn-copy-weekdays', root)?.addEventListener('click', () => {
+    haptic('LIGHT');
     const mon = state.schedules[1];
     for (let i = 2; i <= 5; i++) {
       state.schedules[i].enabled = mon.enabled;
@@ -965,11 +1192,13 @@ function wireScheduleEvents(root) {
       state.schedules[i].wakeTime = mon.wakeTime;
       state.schedules[i].alarmOffsetId = mon.alarmOffsetId;
     }
+    persistState();
     renderControls();
     showToast(t('toastCopied'));
   });
 
   $('#btn-copy-all-schedule', root)?.addEventListener('click', () => {
+    haptic('LIGHT');
     const mon = state.schedules[1];
     for (let i = 0; i < 7; i++) {
       state.schedules[i].enabled = mon.enabled;
@@ -977,11 +1206,13 @@ function wireScheduleEvents(root) {
       state.schedules[i].wakeTime = mon.wakeTime;
       state.schedules[i].alarmOffsetId = mon.alarmOffsetId;
     }
+    persistState();
     renderControls();
     showToast(t('toastCopied'));
   });
 
   $('#btn-save-schedule', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const sleepyBytes = [];
     const r2rBytes = [];
     const alarmNibbles = [];
@@ -1004,19 +1235,23 @@ function wireScheduleEvents(root) {
     await ble.sendMagicBulletCommand(72, sleepyBytes, 'SET_SLEEPY_TIMES');
     await ble.sendMagicBulletCommand(70, r2rBytes, 'SET_R2R_TIMES');
     await ble.sendMagicBulletCommand(74, Array.from(alarmPayload), 'SET_R2R_ALARMS');
+    persistState();
     showToast(t('toastSaved'));
   });
 
   $('#sel-nap-dur', root)?.addEventListener('change', (e) => {
     state.napDurationId = Number(e.target.value);
+    persistState();
   });
 
   $('#sel-nap-alarm', root)?.addEventListener('change', async (e) => {
     state.napAlarmId = Number(e.target.value);
+    persistState();
     await ble.sendMagicBulletCommand(79, [state.napAlarmId], 'SET_NAP_TIME_ALARM');
   });
 
   $('#btn-start-nap', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     state.napActive = true;
     await ble.sendMagicBulletCommand(79, [state.napAlarmId], 'SET_NAP_TIME_ALARM');
     await ble.sendMagicBulletCommand(77, [state.napDurationId], 'START_NAP_TIME');
@@ -1026,6 +1261,7 @@ function wireScheduleEvents(root) {
   });
 
   $('#btn-stop-nap', root)?.addEventListener('click', async () => {
+    haptic('LIGHT');
     state.napActive = false;
     await ble.sendMagicBulletCommand(77, [0], 'STOP_NAP_TIME');
     renderControls();
@@ -1082,7 +1318,7 @@ function buildClockHtml() {
         <div class="field">
           <label class="field-label" for="sel-manual-day"><span>${escapeHtml(t('manualDay'))}</span></label>
           <select id="sel-manual-day" class="select-input">
-            ${WEEKDAYS.map((d) => `<option value="${d.idx}" ${d.idx === todayIdx ? 'selected' : ''}>${escapeHtml(pickLang(d.full, state.lang))}</option>`).join('')}
+            ${WEEKDAYS.map((d) => `<option value="${d.idx}" ${d.idx === todayIdx ? 'selected' : ''}>${escapeHtml(getWeekdayName(d.idx, state.lang, 'long'))}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -1117,11 +1353,14 @@ function buildClockHtml() {
 
 function wireClockEvents(root) {
   $('#sw-clock-on', root)?.addEventListener('change', (e) => {
+    haptic('LIGHT');
     state.clockDisplayOn = e.target.checked;
+    persistState();
     renderDeviceStage();
   });
   $('#sel-clock-fmt', root)?.addEventListener('change', (e) => {
     state.clock24h = e.target.value === '24';
+    persistState();
     renderDeviceStage();
   });
   $('#rng-clock-br', root)?.addEventListener('input', (e) => {
@@ -1131,6 +1370,7 @@ function wireClockEvents(root) {
   });
 
   $('#btn-save-clock', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const payload = reduceLowNibbles([
       0,
       state.clockDisplayOn ? 1 : 0,
@@ -1138,23 +1378,26 @@ function wireClockEvents(root) {
       state.clock24h ? 1 : 0,
     ]);
     await ble.sendMagicBulletCommand(121, Array.from(payload), 'SET_CLOCK_SETTINGS');
+    persistState();
     renderDeviceStage();
     showToast(t('toastSaved'));
   });
 
   $('#btn-sync-now', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const now = new Date();
     const payload = [
       toBcd(now.getHours()),
       toBcd(now.getMinutes()),
       toBcd(now.getSeconds()),
-      toBcd(now.getDay() + 1), // 1=Sun .. 7=Sat
+      toBcd(now.getDay() + 1),
     ];
     await ble.sendMagicBulletCommand(48, payload, 'SET_CURRENT_DATE');
     showToast(t('toastClockSynced'));
   });
 
   $('#btn-send-manual-time', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     const timeVal = $('#inp-manual-time', root)?.value || '19:00';
     const [h, m] = timeVal.split(':').map(Number);
     const dayIdx = Number($('#sel-manual-day', root)?.value || 0);
@@ -1170,6 +1413,7 @@ function wireClockEvents(root) {
   });
 
   $('#btn-refresh-device', root)?.addEventListener('click', async () => {
+    haptic('LIGHT');
     await ble.sendMagicBulletCommand(83, [], 'REQUEST_GLOBAL_STATE');
     await ble.sendMagicBulletCommand(122, [], 'REQUEST_CLOCK_SETTINGS');
     await ble.sendMagicBulletCommand(71, [], 'REQUEST_R2R_TIMES');
@@ -1180,6 +1424,7 @@ function wireClockEvents(root) {
   });
 
   $('#btn-reboot-device', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     await ble.rebootMagicDevice();
     showToast(t('toastReboot'));
   });
@@ -1240,30 +1485,36 @@ function renderWhisperControls(root) {
   `;
 
   $('#sw-w-cry', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     w.cryEnabled = e.target.checked;
     await ble.sendMagicWandCommand(0x0010, [w.cryEnabled ? 1 : 0], 'WHISPER_CRY_SENSOR');
     renderDeviceStage();
   });
   $('#sw-w-check', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     w.checkLight = e.target.checked;
     await ble.sendMagicWandCommand(0x0011, [w.checkLight ? 1 : 0], 'WHISPER_CHECK_LIGHT');
     renderDeviceStage();
   });
   $('#sw-w-floor', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     w.floorLight = e.target.checked;
     await ble.sendMagicWandCommand(0x0012, [w.floorLight ? 1 : 0], 'WHISPER_FLOOR_LIGHT');
     renderDeviceStage();
   });
   $('#sw-w-panel', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     w.panelLight = e.target.checked;
     await ble.sendMagicWandCommand(0x0013, [w.panelLight ? 1 : 0], 'WHISPER_PANEL_LIGHT');
     renderDeviceStage();
   });
   $('#btn-w-sim-cry', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     await ble.sendMagicWandCommand(0x0020, [1], 'WHISPER_SIMULATE_CRY');
     showToast(t('simCry'));
   });
   $('#btn-w-sim-motion', root)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
     await ble.sendMagicWandCommand(0x0021, [1], 'WHISPER_SIMULATE_MOTION');
     showToast(t('simMotion'));
   });
@@ -1361,6 +1612,7 @@ function renderClassicControls(root) {
 
   $$('input[name="classic-speed"]', root).forEach((radio) => {
     radio.addEventListener('change', async (e) => {
+      haptic('LIGHT');
       c.speed = Number(e.target.value);
       await ble.sendClassicAttribute(10, c.speed, 'SWING_SPEED');
       renderControls();
@@ -1369,26 +1621,31 @@ function renderClassicControls(root) {
   });
 
   $('#sw-c-mobile', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     c.mobile = e.target.checked;
     await ble.sendClassicAttribute(11, c.mobile ? 1 : 0, 'MOBILE');
     renderDeviceStage();
   });
   $('#sw-c-vibe', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     c.vibe = e.target.checked;
     await ble.sendClassicAttribute(12, c.vibe ? 1 : 0, 'VIBRATION');
     renderDeviceStage();
   });
   $('#sw-c-proj', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     c.projector = e.target.checked;
     await ble.sendClassicAttribute(13, c.projector ? 1 : 0, 'PROJECTOR');
     renderDeviceStage();
   });
   $('#sw-c-light', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     c.nightlight = e.target.checked;
     await ble.sendClassicAttribute(14, c.nightlight ? 1 : 0, 'NIGHTLIGHT');
     renderDeviceStage();
   });
   $('#sw-c-mic', root)?.addEventListener('change', async (e) => {
+    haptic('LIGHT');
     c.mic = e.target.checked;
     await ble.sendClassicAttribute(15, c.mic ? 1 : 0, 'MICROPHONE');
   });
@@ -1404,6 +1661,71 @@ function renderClassicControls(root) {
   $('#rng-c-vol', root)?.addEventListener('change', async () => {
     await ble.sendClassicAttribute(21, c.volume, 'VOLUME');
   });
+}
+
+// ==================== NATIVE BLE SCANNER DIALOG ====================
+
+const scannedDevices = new Map();
+let scanTimeout = null;
+
+function renderScanResults() {
+  const list = $('#ble-scan-list');
+  if (!list) return;
+  const items = Array.from(scannedDevices.values()).sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999));
+  if (!items.length) {
+    list.innerHTML = `<p class="dialog-desc" style="margin:0;">${escapeHtml(t('bleNoDevices'))}</p>`;
+    return;
+  }
+  list.innerHTML = items.map((d) => `
+    <button type="button" class="scan-item" data-devid="${escapeHtml(d.deviceId)}" data-devname="${escapeHtml(d.name || d.deviceId)}">
+      <div class="scan-item-meta">
+        <span class="scan-item-name">${escapeHtml(d.name || 'Smart Connect BLE')}</span>
+        <span class="scan-item-id">${escapeHtml(d.deviceId)}${d.rssi !== null ? ` · ${d.rssi} dBm` : ''}</span>
+      </div>
+      <span class="btn-primary" style="min-height:32px; padding:0.25rem 0.7rem;">${escapeHtml(t('bleConnectBtn'))}</span>
+    </button>
+  `).join('');
+
+  $$('.scan-item', list).forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      haptic('MEDIUM');
+      const id = btn.dataset.devid;
+      const name = btn.dataset.devname;
+      $('#ble-scan-status').textContent = `${t('connectBle')}…`;
+      try {
+        await ble.connectNativeDevice(id, name);
+        $('#ble-scan-dialog')?.close();
+        showToast(t('toastConnected'));
+      } catch (err) {
+        ble.log('warn', err?.message || String(err));
+        showToast(err?.message || 'Bluetooth error');
+      }
+    });
+  });
+}
+
+async function openNativeBleScanner(acceptAll = false) {
+  const dialog = $('#ble-scan-dialog');
+  if (!dialog) return;
+  scannedDevices.clear();
+  renderScanResults();
+  $('#ble-scan-status').textContent = t('bleScanning');
+  if (!dialog.open) dialog.showModal();
+
+  clearTimeout(scanTimeout);
+  try {
+    await ble.startNativeScan((found) => {
+      scannedDevices.set(found.deviceId, found);
+      renderScanResults();
+    }, acceptAll);
+    scanTimeout = setTimeout(async () => {
+      await ble.stopNativeScan();
+      if ($('#ble-scan-status')) $('#ble-scan-status').textContent = '';
+    }, 10000);
+  } catch (err) {
+    $('#ble-scan-status').textContent = err?.message || 'Bluetooth error';
+    ble.log('warn', err?.message || String(err));
+  }
 }
 
 function renderBleLogs() {
@@ -1438,24 +1760,30 @@ function initDialogLightDismissFallback() {
       if (!inside) dialog.close();
     });
   });
+  $('#ble-scan-dialog')?.addEventListener('close', () => {
+    clearTimeout(scanTimeout);
+    ble.stopNativeScan();
+  });
 }
 
 let swReady = false;
 function updateOfflineBadge() {
   const el = $('#spec-offline');
   if (!el) return;
-  if (!navigator.onLine) {
-    el.textContent = t('offlineActive');
-  } else if (swReady) {
+  if (SmartConnectBLE.isNativeCapacitor()) {
     el.textContent = t('offlineReady');
-  } else {
-    el.textContent = t('offlineInstalling');
+    return;
   }
+  if (!navigator.onLine) el.textContent = t('offlineActive');
+  else if (swReady) el.textContent = t('offlineReady');
+  else el.textContent = t('offlineInstalling');
 }
 
 function initPwaSupport() {
   window.addEventListener('online', updateOfflineBadge);
   window.addEventListener('offline', updateOfflineBadge);
+
+  if (SmartConnectBLE.isNativeCapacitor()) return;
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -1518,14 +1846,23 @@ function initPwaSupport() {
         await deferredPrompt.userChoice;
         deferredPrompt = null;
       }
-    } catch { /* user dismissed */ }
+    } catch { /* dismissed */ }
     installBtn.removeAttribute('aria-disabled');
   });
 }
 
 async function handleBleConnect(acceptAll = false) {
+  haptic('MEDIUM');
   if (state.connected) {
-    ble.disconnect();
+    await ble.disconnect();
+    return;
+  }
+  if (SmartConnectBLE.isNativeCapacitor()) {
+    await openNativeBleScanner(acceptAll);
+    return;
+  }
+  if (!SmartConnectBLE.isWebBluetoothSupported()) {
+    showToast(t('bleUnsupportedIos'));
     return;
   }
   try {
@@ -1544,25 +1881,21 @@ function init() {
     document.documentElement.classList.add('no-native-switch');
   }
 
-  // Populate language selector if needed
-  const langSelect = $('#select-lang');
-  if (langSelect) {
-    langSelect.value = state.lang;
-    langSelect.addEventListener('change', (e) => {
-      const next = e.target.value;
-      if (I18N[next]) {
-        state.lang = next;
-        try { localStorage.setItem('sc_lang', next); } catch { /* ignore */ }
-        applyTranslations();
-      }
-    });
-  }
+  hydrateState();
+  initNativeChrome();
 
   $('#btn-open-picker')?.addEventListener('click', () => {
+    haptic('LIGHT');
     $('#device-picker-dialog')?.showModal();
   });
 
+  $('#btn-open-lang')?.addEventListener('click', () => {
+    haptic('LIGHT');
+    $('#lang-dialog')?.showModal();
+  });
+
   $('#btn-open-log')?.addEventListener('click', () => {
+    haptic('LIGHT');
     renderBleLogs();
     $('#ble-log-dialog')?.showModal();
   });
@@ -1572,18 +1905,22 @@ function init() {
     $('#ble-log-dialog')?.close();
     handleBleConnect(true);
   });
+  $('#btn-ble-rescan')?.addEventListener('click', () => openNativeBleScanner(false));
+  $('#btn-ble-scan-all-native')?.addEventListener('click', () => openNativeBleScanner(true));
 
   ble.addEventListener('log', renderBleLogs);
 
   ble.addEventListener('device-changed', (e) => {
     state.device = e.detail;
     state.activeSubtab = 'soother';
+    persistState();
     applyTranslations();
   });
 
   ble.addEventListener('status', (e) => {
-    const { connected, device, bleName } = e.detail;
+    const { connected, native, device, bleName } = e.detail;
     state.connected = connected;
+    state.nativeBle = Boolean(native);
     state.bleName = bleName || '';
     if (!connected) {
       state.firmwareVersion = '';
@@ -1624,7 +1961,6 @@ function init() {
   initPwaSupport();
   applyTranslations();
 
-  // Keep live clock readout on SVG cloud updated every 30s
   setInterval(() => {
     if (state.device.panelType === 'lumalou' && state.clockDisplayOn) {
       renderDeviceStage();

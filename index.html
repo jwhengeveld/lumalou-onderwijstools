@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>LumaLink · Slaaptrainer</title>
   <meta name="theme-color" content="#0b1222">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,21 +44,17 @@
 
       <div class="topbar-utils">
         <button type="button" class="btn-ghost btn-install" id="btn-install-app" hidden>
-          <span data-i18n="installApp">Installeer app</span>
+          <span data-i18n="installApp">Installeer</span>
         </button>
 
         <button type="button" class="btn-icon" id="btn-open-log" title="Bluetooth protocollog" aria-label="Bluetooth protocollog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
 
-        <select id="select-lang" class="lang-select" aria-label="Language">
-          <option value="nl">NL</option>
-          <option value="en">EN</option>
-          <option value="de">DE</option>
-          <option value="fr">FR</option>
-          <option value="es">ES</option>
-          <option value="it">IT</option>
-        </select>
+        <button type="button" class="btn-ghost lang-btn" id="btn-open-lang" aria-haspopup="dialog" aria-label="Language">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.8 10h14.4M10 2.5c2.2 2.2 3.2 4.8 3.2 7.5s-1 5.3-3.2 7.5c-2.2-2.2-3.2-4.8-3.2-7.5S7.8 4.7 10 2.5z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          <span id="active-lang-short">NL</span>
+        </button>
       </div>
     </div>
   </header>
@@ -109,6 +105,7 @@
     </section>
 
     <footer class="disclaimer-footer">
+      <p class="privacy-note" data-i18n="privacyNote">100% privé &amp; offline: geen account, geen tracking, alle schema’s blijven op je eigen toestel.</p>
       <p data-i18n="disclaimer">Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle productnamen zijn eigendom van hun respectieve eigenaren.</p>
     </footer>
   </main>
@@ -124,6 +121,33 @@
     </div>
     <p class="dialog-desc" data-i18n="chooseDeviceDesc">Selecteer een van de 16 compatibele apparaten om via Bluetooth te bedienen of in demo-modus te bekijken.</p>
     <div class="device-grid" id="device-grid"></div>
+  </dialog>
+
+  <dialog id="lang-dialog" closedby="any" aria-labelledby="lang-title">
+    <div class="dialog-header">
+      <h1 id="lang-title" data-i18n="chooseLang">Kies taal</h1>
+      <form method="dialog">
+        <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
+      </form>
+    </div>
+    <p class="dialog-desc" data-i18n="chooseLangDesc">Beschikbaar in alle 20 talen van landen waar de slaaptrainer is verkocht.</p>
+    <div class="lang-grid" id="lang-grid"></div>
+  </dialog>
+
+  <dialog id="ble-scan-dialog" closedby="any" aria-labelledby="scan-title">
+    <div class="dialog-header">
+      <h1 id="scan-title" data-i18n="bleScanTitle">Bluetooth-apparaten zoeken</h1>
+      <form method="dialog">
+        <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
+      </form>
+    </div>
+    <p class="dialog-desc" data-i18n="bleScanDesc">Zet je apparaat aan en houd het binnen enkele meters. Tik om te verbinden.</p>
+    <div class="scan-status" id="ble-scan-status"></div>
+    <div class="scan-list" id="ble-scan-list"></div>
+    <div class="routine-actions">
+      <button type="button" class="btn-primary" id="btn-ble-rescan" data-i18n="bleScanRetry">Opnieuw scannen</button>
+      <button type="button" class="btn-ghost" id="btn-ble-scan-all-native" data-i18n="bleScanAll">Scan alle BLE-apparaten</button>
+    </div>
   </dialog>
 
   <dialog id="ble-log-dialog" closedby="any" aria-labelledby="log-title">
