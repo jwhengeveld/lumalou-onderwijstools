@@ -97,6 +97,7 @@ const state = {
   firmwareVersion: '',
   batteryMv: null,
   activeSubtab: 'soother',
+  mobileTab: 'home',
   selectedRoutineDay: new Date().getDay(),
   power: true,
   lightOn: true,
@@ -275,6 +276,7 @@ function applyTranslations() {
   renderDevicePicker();
   renderLangPicker();
   renderControls();
+  renderBottomNav();
   renderBleLogs();
   updateOfflineBadge();
 }
@@ -379,6 +381,38 @@ function renderQuickStrip() {
     const panelSwitch = $('#sw-audio-on');
     if (panelSwitch) panelSwitch.checked = state.audioOn;
   });
+
+  const homeScenes = $('#home-scenes');
+  if (homeScenes) {
+    if (isMagic) {
+      homeScenes.innerHTML = `
+        <h2 class="home-scenes-title">${escapeHtml(t('quickScenes'))}</h2>
+        <div class="scene-grid">
+          <button type="button" class="scene-btn" data-scene="bedtime">
+            <span class="scene-icon">🌙</span>
+            <span>${escapeHtml(t('sceneBedtime'))}</span>
+          </button>
+          <button type="button" class="scene-btn" data-scene="story">
+            <span class="scene-icon">📖</span>
+            <span>${escapeHtml(t('sceneStory'))}</span>
+          </button>
+          <button type="button" class="scene-btn" data-scene="nightglow">
+            <span class="scene-icon">🔴</span>
+            <span>${escapeHtml(t('sceneNightGlow'))}</span>
+          </button>
+          <button type="button" class="scene-btn" data-scene="alloff">
+            <span class="scene-icon">💤</span>
+            <span>${escapeHtml(t('sceneAllOff'))}</span>
+          </button>
+        </div>
+      `;
+      $$('.scene-btn', homeScenes).forEach((btn) => {
+        btn.addEventListener('click', () => applyQuickScene(btn.dataset.scene));
+      });
+    } else {
+      homeScenes.innerHTML = '';
+    }
+  }
 }
 
 function renderDeviceStage() {
@@ -503,26 +537,87 @@ function renderLangPicker() {
 }
 
 const TAB_ICONS = {
-  soother: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a5.5 5.5 0 0 0-3 10.1V15a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1.9A5.5 5.5 0 0 0 10 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 18h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  routines: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.7l5-.7L10 2.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
-  schedule: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.5V11l2.5 1.5M4.5 4L2.5 6M15.5 4l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  clock: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="currentColor"/></svg>',
+  home: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M10 3.2c-3 0-5.4 2-6 4.7-1.7.4-3 1.9-3 3.7 0 2.1 1.7 3.9 3.9 3.9h10.2c2.1 0 3.9-1.7 3.9-3.9 0-2-1.4-3.6-3.3-3.8-.5-2.6-2.9-4.6-5.7-4.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  soother: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M10 3a5.5 5.5 0 0 0-3 10.1V15a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1.9A5.5 5.5 0 0 0 10 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 18h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  routines: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M10 2.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.7l5-.7L10 2.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  schedule: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.5V11l2.5 1.5M4.5 4L2.5 6M15.5 4l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  clock: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="currentColor"/></svg>',
+  controls: '<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="currentColor"/></svg>',
 };
+
+function getMobileNavItems() {
+  const pt = state.device.panelType;
+  if (pt === 'lumalou') {
+    return [
+      { id: 'home', label: t('tabHome') },
+      { id: 'soother', label: t('tabLight') },
+      { id: 'routines', label: t('subRoutines') },
+      { id: 'schedule', label: t('subSchedule') },
+      { id: 'clock', label: t('tabClock') },
+    ];
+  }
+  if (pt === 'bunny') {
+    return [
+      { id: 'home', label: t('tabHome') },
+      { id: 'soother', label: t('tabLight') },
+      { id: 'schedule', label: t('subSchedule') },
+    ];
+  }
+  return [
+    { id: 'home', label: t('tabHome') },
+    { id: 'controls', label: t('tabControls') },
+  ];
+}
+
+function renderBottomNav() {
+  const nav = $('#bottom-nav');
+  if (!nav) return;
+  const items = getMobileNavItems();
+  if (!items.some((it) => it.id === state.mobileTab)) {
+    state.mobileTab = 'home';
+  }
+
+  nav.innerHTML = items.map((it) => `
+    <button type="button" class="bottom-nav-btn" data-mtab="${it.id}" aria-current="${it.id === state.mobileTab ? 'page' : 'false'}">
+      ${TAB_ICONS[it.id] || ''}
+      <span>${escapeHtml(it.label)}</span>
+    </button>
+  `).join('');
+
+  $$('.bottom-nav-btn', nav).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      haptic('LIGHT');
+      const next = btn.dataset.mtab;
+      state.mobileTab = next;
+      if (next !== 'home' && next !== 'controls') {
+        state.activeSubtab = next;
+      }
+      renderControls();
+      renderBottomNav();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  });
+
+  const layout = $('.device-layout');
+  if (layout) {
+    layout.dataset.mobileView = state.mobileTab === 'home' ? 'home' : 'screen';
+  }
+}
 
 function renderControls() {
   const root = $('#controls-root');
   if (!root) return;
-  const layout = $('.device-layout');
   const pt = state.device.panelType;
   if (pt === 'lumalou' || pt === 'bunny') {
     renderMagicBulletControls(root, pt === 'lumalou');
-    layout?.classList.toggle('mobile-hide-stage', state.activeSubtab !== 'soother');
   } else if (pt === 'whisper') {
-    layout?.classList.remove('mobile-hide-stage');
     renderWhisperControls(root);
   } else {
-    layout?.classList.remove('mobile-hide-stage');
     renderClassicControls(root);
+  }
+  const layout = $('.device-layout');
+  if (layout) {
+    layout.dataset.mobileView = state.mobileTab === 'home' ? 'home' : 'screen';
   }
 }
 
@@ -566,10 +661,9 @@ function renderMagicBulletControls(root, isLumalou) {
     btn.addEventListener('click', () => {
       haptic('LIGHT');
       state.activeSubtab = btn.dataset.subtab;
+      state.mobileTab = btn.dataset.subtab;
       renderControls();
-      if (window.innerWidth <= 960) {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      }
+      renderBottomNav();
     });
   });
 
@@ -582,7 +676,7 @@ function renderMagicBulletControls(root, isLumalou) {
 function buildSootherHtml(isLumalou) {
   const colors = isLumalou ? LUMA_LIGHT_COLORS : LUMA_LIGHT_COLORS.filter((c) => [0, 2, 4, 7].includes(c.id));
   return `
-    <section class="control-section">
+    <section class="control-section desktop-only-scenes">
       <div class="section-head">
         <h2>${escapeHtml(t('quickScenes'))}</h2>
       </div>
@@ -1920,6 +2014,7 @@ function init() {
   ble.addEventListener('device-changed', (e) => {
     state.device = e.detail;
     state.activeSubtab = 'soother';
+    state.mobileTab = 'home';
     persistState();
     applyTranslations();
   });
