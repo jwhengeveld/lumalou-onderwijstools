@@ -512,12 +512,16 @@ const TAB_ICONS = {
 function renderControls() {
   const root = $('#controls-root');
   if (!root) return;
+  const layout = $('.device-layout');
   const pt = state.device.panelType;
   if (pt === 'lumalou' || pt === 'bunny') {
     renderMagicBulletControls(root, pt === 'lumalou');
+    layout?.classList.toggle('mobile-hide-stage', state.activeSubtab !== 'soother');
   } else if (pt === 'whisper') {
+    layout?.classList.remove('mobile-hide-stage');
     renderWhisperControls(root);
   } else {
+    layout?.classList.remove('mobile-hide-stage');
     renderClassicControls(root);
   }
 }
@@ -563,6 +567,9 @@ function renderMagicBulletControls(root, isLumalou) {
       haptic('LIGHT');
       state.activeSubtab = btn.dataset.subtab;
       renderControls();
+      if (window.innerWidth <= 960) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
     });
   });
 

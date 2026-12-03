@@ -313,23 +313,25 @@ select:focus-visible {
 
 .subtab-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 4px;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 5px;
 }
 
 .subtab-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
   background: transparent;
   border: none;
-  border-radius: 8px;
-  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-muted);
@@ -342,6 +344,8 @@ select:focus-visible {
 
 .subtab-btn svg {
   flex-shrink: 0;
+  width: 19px;
+  height: 19px;
 }
 
 .subtab-btn:hover {
@@ -349,8 +353,9 @@ select:focus-visible {
 }
 
 .subtab-btn[aria-selected="true"] {
-  background: var(--surface-raised);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 
 /* Quick Scenes */
@@ -1021,6 +1026,9 @@ dialog::backdrop {
   .device-stage {
     position: static;
   }
+  .device-layout.mobile-hide-stage .device-stage {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1076,10 +1084,27 @@ dialog::backdrop {
     width: 36px;
   }
   .workspace {
-    padding: 1rem 0.9rem 6rem;
+    padding: 0.9rem 0.9rem 8rem;
+  }
+  .device-stage {
+    padding: 1rem;
+  }
+  .stage-visual {
+    height: 152px;
+    margin-bottom: 0.85rem;
+  }
+  .stage-svg {
+    width: 116px;
+    height: 104px;
+  }
+  .device-title {
+    font-size: 1.25rem;
+  }
+  .device-subtitle {
+    font-size: var(--text-sm);
   }
   .control-section {
-    padding: 1.1rem 1rem;
+    padding: 1.05rem 1rem;
   }
   .scene-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1090,28 +1115,53 @@ dialog::backdrop {
     right: 0;
     bottom: 0;
     z-index: 40;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    background: rgba(11, 18, 34, 0.95);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    padding: 0.4rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
-    grid-template-columns: repeat(4, 1fr);
-    gap: 2px;
+    border-radius: 20px 20px 0 0;
+    border: none;
+    border-top: 1.5px solid rgba(168, 196, 240, 0.28);
+    background: rgba(18, 30, 56, 0.97);
+    box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.52);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    padding: 0.6rem 0.6rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 8px;
   }
   .subtab-btn {
     flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.42rem 0.15rem;
-    font-size: 0.72rem;
+    gap: 0.35rem;
+    padding: 0.65rem 0.25rem;
+    min-height: 68px;
+    border-radius: 14px;
+    font-size: 0.8125rem;
+    font-weight: 600;
     line-height: 1.15;
+    color: #b7c6e0;
     text-overflow: ellipsis;
     overflow: hidden;
   }
+  .subtab-btn svg {
+    width: 26px;
+    height: 26px;
+  }
+  .subtab-btn[aria-selected="true"] {
+    background: rgba(244, 185, 86, 0.22);
+    color: #ffd57e;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1.5px rgba(244, 185, 86, 0.55);
+  }
+  .subtab-btn[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 4px;
+    border-radius: 0 0 4px 4px;
+    background: var(--accent);
+  }
   .toast {
-    bottom: 5.2rem;
+    bottom: 6.8rem;
   }
   .schedule-head {
     display: none;
