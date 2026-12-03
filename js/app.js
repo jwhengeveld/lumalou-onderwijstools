@@ -81,7 +81,7 @@ async function initNativeChrome() {
     const StatusBar = window.Capacitor?.Plugins?.StatusBar;
     if (StatusBar) {
       await StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
-      await StatusBar.setBackgroundColor({ color: '#0b1222' }).catch(() => {});
+      await StatusBar.setBackgroundColor({ color: '#13111c' }).catch(() => {});
     }
   } catch { /* ignore */ }
 }
@@ -421,13 +421,26 @@ function renderDeviceStage() {
 
     svg = `
       <svg class="stage-svg" viewBox="0 0 180 150" aria-hidden="true">
-        <path d="M90 24c-23 0-42 15-46 36-13 3-23 15-23 29 0 17 13 30 30 30h79c16 0 29-13 29-29 0-15-11-27-25-29-4-21-22-37-44-37z"
-          fill="${activeLight ? colorObj.hex : '#1f2e4f'}" fill-opacity="${activeLight ? 0.28 : 0.75}"
-          stroke="${activeLight ? colorObj.hex : '#6f85ad'}" stroke-width="3.2" stroke-linejoin="round"/>
-        <circle cx="71" cy="74" r="4" fill="#f4f0e8"/>
-        <circle cx="109" cy="74" r="4" fill="#f4f0e8"/>
-        <path d="M79 86c3.5 3.5 7 5 11 5s7.5-1.5 11-5" fill="none" stroke="#f4f0e8" stroke-width="2.8" stroke-linecap="round"/>
-        ${clockText ? `<text x="90" y="109" text-anchor="middle" fill="#f4f0e8" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(clockText)}</text>` : ''}
+        <defs>
+          <radialGradient id="cloudFill" cx="50%" cy="38%" r="65%">
+            <stop offset="0%" stop-color="${activeLight ? colorObj.hex : '#3a3454'}" stop-opacity="${activeLight ? 0.52 : 0.85}"/>
+            <stop offset="100%" stop-color="${activeLight ? colorObj.hex : '#26213a'}" stop-opacity="${activeLight ? 0.22 : 0.92}"/>
+          </radialGradient>
+        </defs>
+        ${activeLight ? `
+          <circle cx="34" cy="34" r="2.2" fill="#fce0b6" opacity="0.8"/>
+          <circle cx="148" cy="28" r="1.8" fill="#fce0b6" opacity="0.65"/>
+          <path d="M144 46l1.5 3.2 3.2 1.5-3.2 1.5-1.5 3.2-1.5-3.2-3.2-1.5 3.2-1.5z" fill="#fce0b6" opacity="0.85"/>
+        ` : ''}
+        <path d="M90 26c-22.5 0-41 14.5-45.2 35-13 3.2-22.8 14.8-22.8 28.8 0 16.5 13.3 29.8 29.8 29.8h76.4c16.2 0 29.4-13 29.4-29.2 0-14.8-10.8-26.8-25-28.8C128.4 40.8 111 26 90 26z"
+          fill="url(#cloudFill)"
+          stroke="${activeLight ? colorObj.hex : '#8b80a8'}" stroke-width="2.8" stroke-linejoin="round"/>
+        <ellipse cx="62" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.45 : 0.22}"/>
+        <ellipse cx="118" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.45 : 0.22}"/>
+        <circle cx="71" cy="75" r="3.6" fill="#faf5ee"/>
+        <circle cx="109" cy="75" r="3.6" fill="#faf5ee"/>
+        <path d="M81 84.5c2.8 3.2 5.8 4.4 9 4.4s6.2-1.2 9-4.4" fill="none" stroke="#faf5ee" stroke-width="2.6" stroke-linecap="round"/>
+        ${clockText ? `<text x="90" y="109" text-anchor="middle" fill="#faf5ee" font-size="13.5" font-weight="700" font-family="Nunito, Plus Jakarta Sans, sans-serif">${escapeHtml(clockText)}</text>` : ''}
       </svg>`;
     const parts = [];
     if (activeLight) parts.push(`${pickLang(colorObj, state.lang)} · ${state.brightness}/9`);
@@ -655,19 +668,27 @@ function buildSootherHtml(isLumalou) {
       </div>
       <div class="scene-grid">
         <button type="button" class="scene-btn" data-scene="bedtime">
-          <span class="scene-icon">🌙</span>
+          <span class="scene-badge bedtime">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M13.8 12.9A5.8 5.8 0 0 1 7.1 6.2a5.8 5.8 0 1 0 6.7 6.7z" fill="currentColor"/></svg>
+          </span>
           <span>${escapeHtml(t('sceneBedtime'))}</span>
         </button>
         <button type="button" class="scene-btn" data-scene="story">
-          <span class="scene-icon">📖</span>
+          <span class="scene-badge story">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.5 5.2A2.2 2.2 0 0 1 5.7 3H10v13H5.7a2.2 2.2 0 0 0-2.2 2V5.2zm13 0A2.2 2.2 0 0 0 14.3 3H10v13h4.3a2.2 2.2 0 0 1 2.2 2V5.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </span>
           <span>${escapeHtml(t('sceneStory'))}</span>
         </button>
         <button type="button" class="scene-btn" data-scene="nightglow">
-          <span class="scene-icon">🔴</span>
+          <span class="scene-badge nightglow">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="currentColor"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/></svg>
+          </span>
           <span>${escapeHtml(t('sceneNightGlow'))}</span>
         </button>
         <button type="button" class="scene-btn" data-scene="alloff">
-          <span class="scene-icon">💤</span>
+          <span class="scene-badge alloff">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v5.5M6.3 5.5a6.2 6.2 0 1 0 7.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
           <span>${escapeHtml(t('sceneAllOff'))}</span>
         </button>
       </div>
