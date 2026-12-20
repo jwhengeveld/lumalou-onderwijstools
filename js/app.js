@@ -14,6 +14,7 @@ import {
 } from './devices-catalog.js';
 import { I18N, LANGUAGES, matchSupportedLang, pickLang } from './i18n.js';
 import { SmartConnectBLE } from './ble-engine.js';
+import { SupportBillingManager, DONATION_CONFIG } from './pro-billing.js';
 import {
   toBcd,
   reduceLowNibbles,
@@ -87,6 +88,153 @@ async function initNativeChrome() {
 }
 
 const ble = new SmartConnectBLE();
+const support = new SupportBillingManager();
+
+function syncRangeFill(input) {
+  if (!input) return;
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 9);
+  const val = Number(input.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  input.style.setProperty('--fill', `${pct}%`);
+}
+
+function updateSupportPill() {
+  const pill = $('#btn-open-support');
+  const lbl = $('#support-pill-label');
+  if (!pill || !lbl) return;
+  if (support.hasDonated) {
+    pill.classList.add('unlocked');
+    lbl.textContent = t('supportThankBadge');
+  } else {
+    pill.classList.remove('unlocked');
+    lbl.textContent = t('supportBadge');
+  }
+}
+
+const TIP_ICONS = {
+  coffee: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 7h9v5.2A3.8 3.8 0 0 1 9.2 16H7.8A3.8 3.8 0 0 1 4 12.2V7zm9 1h1.6a2.1 2.1 0 1 1 0 4.2H13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 4.2c0-.8.8-1 .8-1.7M9.5 4.2c0-.8.8-1 .8-1.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  moon: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M13.8 12.9A5.8 5.8 0 0 1 7.1 6.2a5.8 5.8 0 1 0 6.7 6.7z" fill="currentColor"/></svg>',
+  star: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.6l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.6z" fill="currentColor"/></svg>',
+};
+
+const TIER_LABEL_KEY = {
+  small: 'supportTierSmall',
+  medium: 'supportTierMedium',
+  large: 'supportTierLarge',
+};
+
+function renderSupportDialog() {
+  const body = $('#support-dialog-body');
+  if (!body) return;
+  const status = support.getStatus();
+
+  if (status.hasDonated) {
+    body.innerHTML = `
+      <div class="dialog-header" style="justify-content:flex-end; margin-bottom:0;">
+        <form method="dialog">
+          <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
+        </form>
+      </div>
+      <div class="pro-hero">
+        <div class="pro-crest heart">
+          <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 20.4S3.5 14.9 3.5 8.8A4.8 4.8 0 0 1 12 5.8a4.8 4.8 0 0 1 8.5 3c0 6.1-8.5 11.6-8.5 11.6z" fill="currentColor"/></svg>
+        </div>
+        <h1 id="support-dialog-title">${escapeHtml(t('supportDoneTitle'))}</h1>
+        <p>${escapeHtml(t('supportDoneDesc'))}</p>
+      </div>
+      <div class="pro-cta-stack">
+        <form method="dialog">
+          <button type="submit" class="btn-primary pro-cta-btn" value="close">OK</button>
+        </form>
+        ${!status.isLiveStore ? `<button type="button" class="pro-restore-btn" id="btn-reset-support-preview">${escapeHtml(t('supportResetPreview'))}</button>` : ''}
+      </div>
+    `;
+    $('#btn-reset-support-preview', body)?.addEventListener('click', () => {
+      haptic('LIGHT');
+      support.resetPreview();
+      renderSupportDialog();
+    });
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="dialog-header" style="justify-content:flex-end; margin-bottom:0;">
+      <form method="dialog">
+        <button type="submit" class="btn-icon" value="close" aria-label="Close">✕</button>
+      </form>
+    </div>
+    <div class="pro-hero">
+      <div class="pro-crest heart">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 20.4S3.5 14.9 3.5 8.8A4.8 4.8 0 0 1 12 5.8a4.8 4.8 0 0 1 8.5 3c0 6.1-8.5 11.6-8.5 11.6z" fill="currentColor"/></svg>
+      </div>
+      <h1 id="support-dialog-title">${escapeHtml(t('supportTitle'))}</h1>
+      <span class="pro-nosub-pill">${escapeHtml(t('supportFreeNote'))}</span>
+      <p>${escapeHtml(t('supportSubtitle'))}</p>
+    </div>
+
+    <div class="tip-tiers">
+      ${DONATION_CONFIG.tiers.map((tier) => `
+        <button type="button" class="tip-card ${tier.popular ? 'popular' : ''}" data-tip-tier="${tier.id}">
+          ${tier.popular ? `<span class="tip-popular-tag">${escapeHtml(t('supportPopular'))}</span>` : ''}
+          <span class="tip-icon">${TIP_ICONS[tier.icon] || ''}</span>
+          <span class="tip-name">${escapeHtml(t(TIER_LABEL_KEY[tier.id]))}</span>
+          <span class="tip-price">${escapeHtml(status.pricesByTier[tier.id] || tier.fallbackPrice)}</span>
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="pro-cta-stack">
+      <button type="button" class="btn-ghost" id="btn-support-later" style="width:100%; min-height:42px;">${escapeHtml(t('supportLaterBtn'))}</button>
+      <button type="button" class="pro-restore-btn" id="btn-support-restore">${escapeHtml(t('supportRestoreBtn'))}</button>
+    </div>
+    ${!status.isLiveStore ? `<p class="pro-footnote">${escapeHtml(t('supportSandboxNote'))}</p>` : ''}
+  `;
+
+  $$('[data-tip-tier]', body).forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      haptic('MEDIUM');
+      try {
+        await support.donate(btn.dataset.tipTier);
+        renderSupportDialog();
+        showToast(t('supportDoneToast'));
+      } catch (err) {
+        if (err?.userCancelled) return;
+        showToast(err?.message || 'Error');
+      }
+    });
+  });
+
+  $('#btn-support-later', body)?.addEventListener('click', () => {
+    haptic('LIGHT');
+    support.markDismissed();
+    $('#support-dialog')?.close();
+  });
+
+  $('#btn-support-restore', body)?.addEventListener('click', async () => {
+    haptic('LIGHT');
+    const restored = await support.restoreSupport();
+    renderSupportDialog();
+    showToast(restored ? t('supportRestoredToast') : t('supportNothingToRestore'));
+  });
+}
+
+function openSupportDialog() {
+  renderSupportDialog();
+  const dlg = $('#support-dialog');
+  if (dlg && !dlg.open) dlg.showModal();
+}
+
+function maybePromptSupport() {
+  if (support.recordInteraction()) {
+    setTimeout(() => {
+      const anyOpen = $$('dialog[open]').length > 0;
+      if (!anyOpen && !support.hasDonated) {
+        openSupportDialog();
+      }
+    }, 650);
+  }
+}
 
 const state = {
   lang: detectInitialLang(),
@@ -272,6 +420,7 @@ function applyTranslations() {
     if (key) el.textContent = t(key);
   });
   updateTopbarStatus();
+  updateSupportPill();
   renderDeviceStage();
   renderDevicePicker();
   renderLangPicker();
@@ -435,11 +584,16 @@ function renderDeviceStage() {
         <path d="M90 26c-22.5 0-41 14.5-45.2 35-13 3.2-22.8 14.8-22.8 28.8 0 16.5 13.3 29.8 29.8 29.8h76.4c16.2 0 29.4-13 29.4-29.2 0-14.8-10.8-26.8-25-28.8C128.4 40.8 111 26 90 26z"
           fill="url(#cloudFill)"
           stroke="${activeLight ? colorObj.hex : '#8b80a8'}" stroke-width="2.8" stroke-linejoin="round"/>
-        <ellipse cx="62" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.45 : 0.22}"/>
-        <ellipse cx="118" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.45 : 0.22}"/>
-        <circle cx="71" cy="75" r="3.6" fill="#faf5ee"/>
-        <circle cx="109" cy="75" r="3.6" fill="#faf5ee"/>
-        <path d="M81 84.5c2.8 3.2 5.8 4.4 9 4.4s6.2-1.2 9-4.4" fill="none" stroke="#faf5ee" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="62" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.48 : 0.25}"/>
+        <ellipse cx="118" cy="83" rx="6.5" ry="3.8" fill="#f39ca9" opacity="${activeLight ? 0.48 : 0.25}"/>
+        ${activeLight ? `
+          <circle cx="71" cy="75" r="3.6" fill="#faf5ee"/>
+          <circle cx="109" cy="75" r="3.6" fill="#faf5ee"/>
+          <path d="M81 84.5c2.8 3.2 5.8 4.4 9 4.4s6.2-1.2 9-4.4" fill="none" stroke="#faf5ee" stroke-width="2.6" stroke-linecap="round"/>
+        ` : `
+          <path d="M66 76c2.5 2.8 7.5 2.8 10 0M104 76c2.5 2.8 7.5 2.8 10 0" fill="none" stroke="#c8bfd9" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M84 85.5c2 1.8 4 2.5 6 2.5s4-.7 6-2.5" fill="none" stroke="#c8bfd9" stroke-width="2.2" stroke-linecap="round"/>
+        `}
         ${clockText ? `<text x="90" y="109" text-anchor="middle" fill="#faf5ee" font-size="13.5" font-weight="700" font-family="Nunito, Plus Jakarta Sans, sans-serif">${escapeHtml(clockText)}</text>` : ''}
       </svg>`;
     const parts = [];
@@ -481,6 +635,7 @@ function renderDeviceStage() {
     statusLine = bits.join(' · ') || t('off');
   }
 
+  stage.classList.toggle('is-glowing', activeLight);
   stage.innerHTML = `
     <div class="stage-glow" style="background:${colorObj.hex}; opacity:${glowOpacity.toFixed(2)};"></div>
     ${svg}
@@ -605,6 +760,10 @@ function renderControls() {
   } else {
     renderClassicControls(root);
   }
+  $$('.range-input', root).forEach((el) => {
+    syncRangeFill(el);
+    el.addEventListener('input', () => syncRangeFill(el));
+  });
 }
 
 function renderMagicBulletControls(root, isLumalou) {
@@ -661,10 +820,17 @@ function renderMagicBulletControls(root, isLumalou) {
 
 function buildSootherHtml(isLumalou) {
   const colors = isLumalou ? LUMA_LIGHT_COLORS : LUMA_LIGHT_COLORS.filter((c) => [0, 2, 4, 7].includes(c.id));
+  const brPct = Math.round((state.brightness / 9) * 100);
+  const volPct = Math.round((state.volume / 9) * 100);
   return `
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('quickScenes'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2.5l1.6 4.2 4.2 1.6-4.2 1.6L10 14.1l-1.6-4.2-4.2-1.6 4.2-1.6L10 2.5z" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('quickScenes'))}</h2>
+        </div>
       </div>
       <div class="scene-grid">
         <button type="button" class="scene-btn" data-scene="bedtime">
@@ -696,31 +862,40 @@ function buildSootherHtml(isLumalou) {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('lightSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3a5.5 5.5 0 0 0-3 10.1V15a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1.9A5.5 5.5 0 0 0 10 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          </span>
+          <h2>${escapeHtml(t('lightSection'))}</h2>
+        </div>
         <span class="section-value" id="lbl-brightness">${state.brightness}/9</span>
       </div>
-      <div class="control-grid" style="margin-bottom:1rem;">
+      <div style="margin-bottom:0.95rem;">
         <label class="switch-row">
           <span>${escapeHtml(t('lightOn'))}</span>
           <input type="checkbox" switch id="sw-light-on" ${state.lightOn ? 'checked' : ''}>
         </label>
-        <div class="field">
-          <label class="field-label" for="sel-light-dur"><span>${escapeHtml(t('lightDuration'))}</span></label>
-          <select id="sel-light-dur" class="select-input">
-            ${LIGHT_DURATION_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === state.lightDurationId ? 'selected' : ''}>${escapeHtml(pickLang(o, state.lang))}</option>`).join('')}
-          </select>
-        </div>
       </div>
       <div class="field" style="margin-bottom:1rem;">
         <label class="field-label" for="rng-brightness">
           <span>${escapeHtml(t('brightness'))}</span>
           <strong id="val-brightness">${state.brightness}/9</strong>
         </label>
-        <input type="range" id="rng-brightness" class="range-input" min="0" max="9" value="${state.brightness}">
+        <input type="range" id="rng-brightness" class="range-input" min="0" max="9" value="${state.brightness}" style="--fill:${brPct}%;">
+      </div>
+      <div class="field" style="margin-bottom:1rem;">
+        <span class="field-label"><span>${escapeHtml(t('lightDuration'))}</span></span>
+        <div class="duration-pills">
+          ${LIGHT_DURATION_OPTIONS.map((o) => `
+            <button type="button" class="dur-pill" data-ldur="${o.id}" aria-pressed="${o.id === state.lightDurationId ? 'true' : 'false'}">
+              ${escapeHtml(pickLang(o, state.lang))}
+            </button>
+          `).join('')}
+        </div>
       </div>
       <div class="color-swatches">
         ${colors.map((c) => `
-          <button type="button" class="swatch-btn" data-color="${c.id}" aria-pressed="${c.id === state.lightColorId ? 'true' : 'false'}">
+          <button type="button" class="swatch-btn" data-color="${c.id}" style="--swatch-glow:${c.hex};" aria-pressed="${c.id === state.lightColorId ? 'true' : 'false'}">
             <span class="swatch-dot" style="background:${c.gradient || c.hex};"></span>
             <span>${escapeHtml(pickLang(c, state.lang))}</span>
           </button>
@@ -730,10 +905,15 @@ function buildSootherHtml(isLumalou) {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('audioSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon sky">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M13 4v8.2a2.3 2.3 0 1 1-1.6-2.2V6.4l-4.8 1v6.3a2.3 2.3 0 1 1-1.6-2.2V5.6L13 4z" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('audioSection'))}</h2>
+        </div>
         <span class="section-value" id="lbl-volume">${state.volume}/9</span>
       </div>
-      <div class="control-grid">
+      <div class="control-grid" style="margin-bottom:1rem;">
         <label class="switch-row">
           <span>${escapeHtml(t('audioOn'))}</span>
           <input type="checkbox" switch id="sw-audio-on" ${state.audioOn ? 'checked' : ''}>
@@ -744,25 +924,34 @@ function buildSootherHtml(isLumalou) {
             ${LUMA_AUDIO_MODES.map((m) => `<option value="${m.id}" ${m.id === state.audioModeId ? 'selected' : ''}>${escapeHtml(pickLang(m, state.lang))}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
-          <label class="field-label" for="rng-volume">
-            <span>${escapeHtml(t('volume'))}</span>
-            <strong id="val-volume">${state.volume}/9</strong>
-          </label>
-          <input type="range" id="rng-volume" class="range-input" min="0" max="9" value="${state.volume}">
-        </div>
-        <div class="field">
-          <label class="field-label" for="sel-audio-dur"><span>${escapeHtml(t('duration'))}</span></label>
-          <select id="sel-audio-dur" class="select-input">
-            ${DURATION_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === state.durationId ? 'selected' : ''}>${escapeHtml(pickLang(o, state.lang))}</option>`).join('')}
-          </select>
+      </div>
+      <div class="field" style="margin-bottom:1rem;">
+        <label class="field-label" for="rng-volume">
+          <span>${escapeHtml(t('volume'))}</span>
+          <strong id="val-volume">${state.volume}/9</strong>
+        </label>
+        <input type="range" id="rng-volume" class="range-input" min="0" max="9" value="${state.volume}" style="--fill:${volPct}%;">
+      </div>
+      <div class="field">
+        <span class="field-label"><span>${escapeHtml(t('duration'))}</span></span>
+        <div class="duration-pills">
+          ${DURATION_OPTIONS.map((o) => `
+            <button type="button" class="dur-pill" data-adur="${o.id}" aria-pressed="${o.id === state.durationId ? 'true' : 'false'}">
+              ${escapeHtml(pickLang(o, state.lang))}
+            </button>
+          `).join('')}
         </div>
       </div>
     </section>
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('customPlaylist'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon lavender">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M4 10h9M4 14h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="13.5" r="2.2" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('customPlaylist'))}</h2>
+        </div>
         <span class="section-value" id="lbl-playlist-count">${state.playlist.length}/12</span>
       </div>
       <div class="playlist-grid">
@@ -836,6 +1025,7 @@ async function applyQuickScene(scene) {
   renderDeviceStage();
   renderControls();
   showToast(t('toastSceneApplied'));
+  maybePromptSupport();
 }
 
 function wireSootherEvents(root) {
@@ -855,15 +1045,21 @@ function wireSootherEvents(root) {
     renderDeviceStage();
   });
 
-  $('#sel-light-dur', root)?.addEventListener('change', async (e) => {
-    state.lightDurationId = Number(e.target.value);
-    persistState();
-    await ble.sendMagicBulletCommand(108, [state.lightDurationId], 'SET_SOOTHER_MODE_LIGHT_DURATION');
-    showToast(t('toastSaved'));
+  $$('[data-ldur]', root).forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      haptic('LIGHT');
+      state.lightDurationId = Number(btn.dataset.ldur);
+      $$('[data-ldur]', root).forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      persistState();
+      await ble.sendMagicBulletCommand(108, [state.lightDurationId], 'SET_SOOTHER_MODE_LIGHT_DURATION');
+      showToast(t('toastSaved'));
+      maybePromptSupport();
+    });
   });
 
   $('#rng-brightness', root)?.addEventListener('input', (e) => {
     state.brightness = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-brightness', root).textContent = `${state.brightness}/9`;
     $('#lbl-brightness', root).textContent = `${state.brightness}/9`;
     renderDeviceStage();
@@ -885,6 +1081,7 @@ function wireSootherEvents(root) {
       if (sw) sw.checked = true;
       await ble.sendMagicBulletCommand(60, [state.lightColorId], 'SET_LIGHT_COLOR');
       renderDeviceStage();
+      maybePromptSupport();
     });
   });
 
@@ -908,10 +1105,12 @@ function wireSootherEvents(root) {
     if (sw) sw.checked = true;
     await ble.sendMagicBulletCommand(63, [state.audioModeId], 'PLAY_AUDIO');
     renderDeviceStage();
+    maybePromptSupport();
   });
 
   $('#rng-volume', root)?.addEventListener('input', (e) => {
     state.volume = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-volume', root).textContent = `${state.volume}/9`;
     $('#lbl-volume', root).textContent = `${state.volume}/9`;
   });
@@ -921,11 +1120,16 @@ function wireSootherEvents(root) {
     renderDeviceStage();
   });
 
-  $('#sel-audio-dur', root)?.addEventListener('change', async (e) => {
-    state.durationId = Number(e.target.value);
-    persistState();
-    await ble.sendMagicBulletCommand(66, [state.durationId], 'SET_PLAYLIST_DURATION');
-    showToast(t('toastSaved'));
+  $$('[data-adur]', root).forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      haptic('LIGHT');
+      state.durationId = Number(btn.dataset.adur);
+      $$('[data-adur]', root).forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      persistState();
+      await ble.sendMagicBulletCommand(66, [state.durationId], 'SET_PLAYLIST_DURATION');
+      showToast(t('toastSaved'));
+      maybePromptSupport();
+    });
   });
 
   $$('.song-chip', root).forEach((btn) => {
@@ -947,6 +1151,7 @@ function wireSootherEvents(root) {
     await ble.sendMagicBulletCommand(64, padded, 'SET_MUSIC_PLAYLIST');
     persistState();
     showToast(t('toastSaved'));
+    maybePromptSupport();
   });
 
   $('#btn-clear-playlist', root)?.addEventListener('click', () => {
@@ -1118,6 +1323,7 @@ function wireRoutineEvents(root) {
     await ble.sendMagicBulletCommand(wd.cmd, Array.from(bytes), `SET_ROUTINE_DAY_${wd.idx}`);
     persistState();
     showToast(t('toastSaved'));
+    maybePromptSupport();
   });
 
   $('#btn-copy-all-routines', root)?.addEventListener('click', async () => {
@@ -1332,6 +1538,7 @@ function wireScheduleEvents(root) {
     await ble.sendMagicBulletCommand(74, Array.from(alarmPayload), 'SET_R2R_ALARMS');
     persistState();
     showToast(t('toastSaved'));
+    maybePromptSupport();
   });
 
   $('#sel-nap-dur', root)?.addEventListener('change', (e) => {
@@ -2017,6 +2224,17 @@ function init() {
     renderBleLogs();
     $('#ble-log-dialog')?.showModal();
   });
+
+  $('#btn-open-support')?.addEventListener('click', () => {
+    haptic('LIGHT');
+    openSupportDialog();
+  });
+
+  support.addEventListener('change', () => {
+    updateSupportPill();
+    if ($('#support-dialog')?.open) renderSupportDialog();
+  });
+  support.init();
 
   $('#btn-ble-connect')?.addEventListener('click', () => handleBleConnect(false));
   $('#btn-ble-scan-all')?.addEventListener('click', () => {

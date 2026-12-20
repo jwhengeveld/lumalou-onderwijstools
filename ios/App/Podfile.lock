@@ -8,6 +8,12 @@ PODS:
     - Capacitor
   - CapacitorStatusBar (7.0.6):
     - Capacitor
+  - PurchasesHybridCommon (17.55.2):
+    - RevenueCat (= 5.67.1)
+  - RevenueCat (5.67.1)
+  - RevenuecatPurchasesCapacitor (11.3.3):
+    - Capacitor
+    - PurchasesHybridCommon (= 17.55.2)
 
 DEPENDENCIES:
   - "Capacitor (from `../../node_modules/@capacitor/ios`)"
@@ -15,6 +21,12 @@ DEPENDENCIES:
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
   - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
+  - "RevenuecatPurchasesCapacitor (from `../../node_modules/@revenuecat/purchases-capacitor`)"
+
+SPEC REPOS:
+  trunk:
+    - PurchasesHybridCommon
+    - RevenueCat
 
 EXTERNAL SOURCES:
   Capacitor:
@@ -27,6 +39,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/haptics"
   CapacitorStatusBar:
     :path: "../../node_modules/@capacitor/status-bar"
+  RevenuecatPurchasesCapacitor:
+    :path: "../../node_modules/@revenuecat/purchases-capacitor"
 
 SPEC CHECKSUMS:
   Capacitor: 250655b65c8096215ac00b830c54cfb191c6d863
@@ -34,7 +48,10 @@ SPEC CHECKSUMS:
   CapacitorCordova: 80bf3c6082e7a03b1dbbef63ffe2b33534a07581
   CapacitorHaptics: 1b145fa83c622e5383a3bac04ea81e2514f0b0f5
   CapacitorStatusBar: 416e9e53fd6397e668d4a181cd2131617d949bd6
+  PurchasesHybridCommon: 83c0727d99136975a5bcb20854fb65eff9f45d7e
+  RevenueCat: 9357239a9f0978285e68983637b8a602e65c94f0
+  RevenuecatPurchasesCapacitor: 92c2c3998e574eb3cbaf39ae0fb51588990edd16
 
-PODFILE CHECKSUM: 9fdfd01dbf70a9fb5f1f290cabc656ac10bedb00
+PODFILE CHECKSUM: b49452ccb9625c47ee81ce595e898e7248d1667b
 
 COCOAPODS: 1.17.0

@@ -4,7 +4,7 @@
  * - Offline: serves full app shell instantly from local cache so BLE control works 100% offline.
  */
 
-const SHELL_CACHE = 'lumalink-shell-v8';
+const SHELL_CACHE = 'lumalink-shell-v9';
 const FONT_CACHE = 'lumalink-fonts-v1';
 
 const APP_SHELL_URLS = [
@@ -14,6 +14,7 @@ const APP_SHELL_URLS = [
   '/css/styles.css',
   '/js/app.js',
   '/js/i18n.js',
+  '/js/pro-billing.js',
   '/js/ble-engine.js',
   '/js/mpid-crypto.js',
   '/js/devices-catalog.js',

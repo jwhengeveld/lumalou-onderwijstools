@@ -10,7 +10,16 @@
 ### Store Listing Disclaimer (Recommended in Description)
 > LumaLink is an independent third-party Bluetooth remote control app for compatible bedtime sleep trainers and soothers. It is not affiliated with, endorsed by, or sponsored by Mattel or Fisher-Price. All product names are trademarks of their respective owners.
 
-## 2. Privacy Policy & Data Safety (Google Play & Apple App Store)
+## 2. Monetization — 100% Free + Voluntary Tip Jar (RevenueCat)
+All features in LumaLink are 100% free with zero ads. An occasional friendly donation prompt appears until the parent donates (via Apple StoreKit 2 / Google Play Billing).
+1. In **Google Play Console** & **App Store Connect**, create 3 In-App Purchase products (Consumable or Non-Consumable):
+   - `lumalink_tip_small` (€ 1,99)
+   - `lumalink_tip_medium` (€ 4,99)
+   - `lumalink_tip_large` (€ 9,99)
+2. In **RevenueCat**, connect your App Store & Play Store apps, add those 3 products to your Default Offering (optionally attached to entitlement `supporter`), and paste your public SDK keys into `js/pro-billing.js` (`DONATION_CONFIG.revenueCatAppleApiKey` & `revenueCatGoogleApiKey`).
+3. On Web PWA, you can optionally set `DONATION_CONFIG.webDonationUrl` (e.g. a BuyMeACoffee or Stripe Payment Link). Never use external payment links inside the native iOS/Android builds.
+
+## 3. Privacy Policy & Data Safety (Google Play & Apple App Store)
 - **Data Collected**: None.
 - **Data Shared**: None.
 - **Accounts / Cloud**: None — 100% local & offline.

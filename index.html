@@ -28,6 +28,10 @@
           <path d="M13.5 19.2c.8.8 1.6 1.1 2.5 1.1s1.7-.3 2.5-1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
         <span class="brand-title">LumaLink</span>
+        <button type="button" class="pro-pill" id="btn-open-support" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 13.7S2.2 10 2.2 5.9A3.2 3.2 0 0 1 8 3.9a3.2 3.2 0 0 1 5.8 2c0 4.1-5.8 7.8-5.8 7.8z" fill="currentColor"/></svg>
+          <span id="support-pill-label" data-i18n="supportBadge">Steun</span>
+        </button>
       </div>
 
       <div class="topbar-utils">
@@ -144,6 +148,10 @@
       <button type="button" class="btn-primary" id="btn-ble-rescan" data-i18n="bleScanRetry">Opnieuw scannen</button>
       <button type="button" class="btn-ghost" id="btn-ble-scan-all-native" data-i18n="bleScanAll">Scan alle BLE-apparaten</button>
     </div>
+  </dialog>
+
+  <dialog id="support-dialog" class="pro-dialog" closedby="any" aria-labelledby="support-dialog-title">
+    <div id="support-dialog-body"></div>
   </dialog>
 
   <dialog id="ble-log-dialog" closedby="any" aria-labelledby="log-title">
