@@ -32,4 +32,11 @@ post_install do |installer|
       end
     end
   end
+  # Fix Swift 6.4 memberwise init collision in RevenueCat PaywallColor.swift
+  rc_color = File.join(__dir__, 'Pods/RevenueCat/Sources/Paywalls/PaywallColor.swift')
+  if File.exist?(rc_color)
+    content = File.read(rc_color)
+    updated = content.gsub('fileprivate var _underlyingColor: (any Sendable)?', 'fileprivate let _underlyingColor: (any Sendable)?')
+    File.write(rc_color, updated) if updated != content
+  end
 end
