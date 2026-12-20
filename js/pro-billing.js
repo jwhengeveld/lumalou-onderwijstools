@@ -1,16 +1,19 @@
 /**
  * LumaLink — 100% Free App with Voluntary Supporter Donation (Tip Jar)
- * - All features are 100% free with zero locks or ads.
+ * - All features are 100% free with zero locks, zero subscriptions, and zero ads.
  * - Shows a gentle, occasional support popup until the parent has donated.
- * - Native Android & iOS: uses RevenueCat (@revenuecat/purchases-capacitor) for Apple StoreKit 2 & Google Play Billing.
- * - Web PWA: optional external donation link (webDonationUrl) or built-in preview/thank-you flow.
+ * - Native iOS: Direct Apple StoreKit 2 via @capgo/native-purchases (no third-party billing SDK).
+ * - Native Android: Direct Google Play Billing Library via @capgo/native-purchases.
+ * - Web PWA: Live Stripe Payment Links (redirecting back to /?donated=1 to stop prompts forever).
  */
 
 export const DONATION_CONFIG = {
-  revenueCatAppleApiKey: '',   // e.g. 'appl_xxxxxxxxxxxxxxxxxxxx'
-  revenueCatGoogleApiKey: '',  // e.g. 'goog_xxxxxxxxxxxxxxxxxxxx'
-  entitlementId: 'supporter',  // Optional RevenueCat entitlement granted on any tip product
-  webDonationUrl: '',          // Optional Web-only URL (e.g. 'https://buymeacoffee.com/...' or Stripe Payment Link)
+  // Web-only Stripe Payment Links (NEVER opened inside native iOS/Android App Store / Play Store builds)
+  webStripeLinks: {
+    small: 'https://donate.stripe.com/aFa4gzef0gLy1t4gQA5sA03',
+    medium: 'https://donate.stripe.com/fZu14n3Ambre0p0fMw5sA04',
+    large: 'https://donate.stripe.com/dRmeVdfj41QEgnYasc5sA05',
+  },
   tiers: [
     { id: 'small',  productId: 'lumalink_tip_small',  fallbackPrice: '€ 1,99', icon: 'coffee' },
     { id: 'medium', productId: 'lumalink_tip_medium', fallbackPrice: '€ 4,99', icon: 'moon', popular: true },
@@ -24,17 +27,46 @@ export const DONATION_CONFIG = {
 
 const STORAGE_DONATED_KEY = 'lumalink_donated_v1';
 const STORAGE_META_KEY = 'lumalink_support_meta_v1';
+const TIER_PRODUCT_IDS = DONATION_CONFIG.tiers.map((t) => t.productId);
+const TIER_PRODUCT_SET = new Set(TIER_PRODUCT_IDS);
+
+function isUserCancelledError(err) {
+  if (!err) return false;
+  if (err.userCancelled) return true;
+  const code = String(err.code ?? '').toLowerCase();
+  const msg = String(err.message ?? err ?? '').toLowerCase();
+  return (
+    code === '1' ||
+    code === 'user_canceled' ||
+    code === 'user_cancelled' ||
+    msg.includes('cancel') ||
+    msg.includes('annule')
+  );
+}
+
+function isValidSupporterTransaction(tx) {
+  if (!tx || !TIER_PRODUCT_SET.has(tx.productIdentifier)) return false;
+  if (tx.revocationDate) return false;
+  // Android purchaseState: "1" = PURCHASED, "0" = PENDING
+  if (tx.purchaseState !== undefined && tx.purchaseState !== null && String(tx.purchaseState) !== '1') {
+    return false;
+  }
+  return true;
+}
 
 export class SupportBillingManager extends EventTarget {
   constructor() {
     super();
     this.hasDonated = this._readDonated();
     this.meta = this._readMeta();
+    this.isNative = false;
     this.isLiveStore = false;
-    this.packagesByTier = {};
+    this.isLiveWebStripe = false;
+    this.storeProductsByTier = {};
     this.pricesByTier = Object.fromEntries(DONATION_CONFIG.tiers.map((t) => [t.id, t.fallbackPrice]));
     this.initialized = false;
     this.promptedThisSession = false;
+    this.justDonated = false;
   }
 
   _readDonated() {
@@ -66,51 +98,119 @@ export class SupportBillingManager extends EventTarget {
     } catch { /* ignore */ }
   }
 
-  _getNativePurchases() {
-    if (typeof window === 'undefined') return null;
-    if (!window.Capacitor?.isNativePlatform?.()) return null;
-    return window.Capacitor?.Plugins?.Purchases || null;
+  _isNativePlatform() {
+    return Boolean(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.());
   }
 
-  _getPlatformApiKey() {
-    const platform = window.Capacitor?.getPlatform?.();
-    if (platform === 'ios') return DONATION_CONFIG.revenueCatAppleApiKey;
-    if (platform === 'android') return DONATION_CONFIG.revenueCatGoogleApiKey;
-    return '';
+  _getNativePurchases() {
+    if (!this._isNativePlatform()) return null;
+    return window.Capacitor?.Plugins?.NativePurchases || null;
+  }
+
+  _hasWebStripeLinks() {
+    return Object.values(DONATION_CONFIG.webStripeLinks).some((u) => typeof u === 'string' && u.startsWith('https://'));
+  }
+
+  _checkWebStripeReturn() {
+    if (this._isNativePlatform() || typeof window === 'undefined') return false;
+    try {
+      const url = new URL(window.location.href);
+      const donatedParam = url.searchParams.get('donated');
+      if (donatedParam === '1' || donatedParam === 'true') {
+        this.hasDonated = true;
+        this.justDonated = true;
+        this._writeDonated(true);
+        url.searchParams.delete('donated');
+        url.searchParams.delete('tier');
+        const cleanUrl = url.pathname + (url.search ? url.search : '') + url.hash;
+        window.history.replaceState({}, '', cleanUrl);
+        return true;
+      }
+    } catch { /* ignore */ }
+    return false;
+  }
+
+  async _syncNativePurchases(NativePurchases) {
+    try {
+      const res = await NativePurchases.getPurchases({ productType: 'inapp' });
+      const purchases = Array.isArray(res?.purchases) ? res.purchases : [];
+      if (purchases.some(isValidSupporterTransaction)) {
+        this.hasDonated = true;
+        this._writeDonated(true);
+        return true;
+      }
+    } catch { /* ignore */ }
+    return this.hasDonated;
   }
 
   async init() {
     if (this.initialized) return;
     this.initialized = true;
+    this.isNative = this._isNativePlatform();
 
-    const Purchases = this._getNativePurchases();
-    const apiKey = this._getPlatformApiKey();
+    // Web PWA flow: Stripe Payment Links + ?donated=1 redirect detection
+    if (!this.isNative) {
+      this.isLiveStore = false;
+      this.isLiveWebStripe = this._hasWebStripeLinks();
+      const returnedFromStripe = this._checkWebStripeReturn();
+      this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
+      if (returnedFromStripe) {
+        this.dispatchEvent(new CustomEvent('donated', { detail: { source: 'stripe' } }));
+      }
+      return;
+    }
 
-    if (!Purchases || !apiKey) {
+    // Native iOS (StoreKit 2) & Android (Google Play Billing) via @capgo/native-purchases
+    const NativePurchases = this._getNativePurchases();
+    if (!NativePurchases) {
       this.isLiveStore = false;
       this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
       return;
     }
 
     try {
-      await Purchases.configure({ apiKey });
+      const supportRes = await NativePurchases.isBillingSupported();
+      if (!supportRes?.isBillingSupported) {
+        this.isLiveStore = false;
+        this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
+        return;
+      }
+
       this.isLiveStore = true;
 
-      const infoRes = await Purchases.getCustomerInfo();
-      this._applyCustomerInfo(infoRes?.customerInfo || infoRes);
-
-      const offeringsRes = await Purchases.getOfferings();
-      const current = offeringsRes?.current || offeringsRes?.offerings?.current;
-      const pkgs = current?.availablePackages || [];
-
-      for (const tier of DONATION_CONFIG.tiers) {
-        const match = pkgs.find((p) => p?.product?.identifier === tier.productId);
-        if (match) {
-          this.packagesByTier[tier.id] = match;
-          if (match.product?.priceString) {
-            this.pricesByTier[tier.id] = match.product.priceString;
+      // Load localized prices directly from Apple StoreKit 2 / Google Play Billing
+      try {
+        const productsRes = await NativePurchases.getProducts({
+          productIdentifiers: TIER_PRODUCT_IDS,
+          productType: 'inapp',
+        });
+        const products = Array.isArray(productsRes?.products) ? productsRes.products : [];
+        for (const tier of DONATION_CONFIG.tiers) {
+          const match = products.find((p) => p?.identifier === tier.productId);
+          if (match) {
+            this.storeProductsByTier[tier.id] = match;
+            if (match.priceString) {
+              this.pricesByTier[tier.id] = match.priceString;
+            }
           }
         }
+      } catch {
+        // Products may not yet be published in App Store Connect / Play Console during pre-release testing
+      }
+
+      // Check existing non-consumable tip purchases (survives app reinstall)
+      await this._syncNativePurchases(NativePurchases);
+
+      // Listen for iOS StoreKit 2 Transaction.updates (Ask-to-Buy / background completions)
+      if (typeof NativePurchases.addListener === 'function') {
+        NativePurchases.addListener('transactionUpdated', (tx) => {
+          if (isValidSupporterTransaction(tx) && !this.hasDonated) {
+            this.hasDonated = true;
+            this._writeDonated(true);
+            this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
+            this.dispatchEvent(new CustomEvent('donated', { detail: { source: 'storekit', transaction: tx } }));
+          }
+        }).catch(() => {});
       }
     } catch {
       this.isLiveStore = false;
@@ -119,21 +219,13 @@ export class SupportBillingManager extends EventTarget {
     this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
   }
 
-  _applyCustomerInfo(customerInfo) {
-    const active = customerInfo?.entitlements?.active || {};
-    const purchasedIds = customerInfo?.allPurchasedProductIdentifiers || [];
-    const tierProductIds = new Set(DONATION_CONFIG.tiers.map((t) => t.productId));
-    const boughtAnyTier = Array.isArray(purchasedIds) && purchasedIds.some((id) => tierProductIds.has(id));
-    if (active[DONATION_CONFIG.entitlementId] || boughtAnyTier) {
-      this.hasDonated = true;
-      this._writeDonated(true);
-    }
-  }
-
   getStatus() {
     return {
       hasDonated: this.hasDonated,
+      isNative: this.isNative,
       isLiveStore: this.isLiveStore,
+      isLiveWebStripe: this.isLiveWebStripe,
+      isLivePayment: this.isLiveStore || this.isLiveWebStripe,
       pricesByTier: { ...this.pricesByTier },
     };
   }
@@ -180,50 +272,78 @@ export class SupportBillingManager extends EventTarget {
   }
 
   async donate(tierId) {
-    if (this.isLiveStore) {
-      const Purchases = this._getNativePurchases();
-      const pkg = this.packagesByTier[tierId];
-      if (!Purchases || !pkg) {
-        throw new Error('Store tip product not configured yet.');
+    const tier = DONATION_CONFIG.tiers.find((t) => t.id === tierId);
+    if (!tier) throw new Error('Unknown support tier.');
+
+    // 1. Native iOS (StoreKit 2) & Android (Google Play Billing)
+    if (this._isNativePlatform()) {
+      const NativePurchases = this._getNativePurchases();
+      if (!NativePurchases || !this.isLiveStore) {
+        throw new Error('In-app purchases are currently unavailable on this device.');
       }
-      const res = await Purchases.purchasePackage({ aPackage: pkg });
-      this._applyCustomerInfo(res?.customerInfo || res);
-      if (!this.hasDonated) {
+      try {
+        const tx = await NativePurchases.purchaseProduct({
+          productIdentifier: tier.productId,
+          productType: 'inapp',
+          quantity: 1,
+          isConsumable: false,
+          autoAcknowledgePurchases: true,
+        });
+
+        // Android pending transaction (e.g. cash/voucher awaiting confirmation)
+        if (tx?.purchaseState !== undefined && String(tx.purchaseState) === '0') {
+          return { status: 'pending', transaction: tx };
+        }
+
         this.hasDonated = true;
         this._writeDonated(true);
+        this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
+        return { status: 'completed', transaction: tx };
+      } catch (err) {
+        if (isUserCancelledError(err)) {
+          const cancelErr = new Error('Purchase cancelled');
+          cancelErr.userCancelled = true;
+          throw cancelErr;
+        }
+        throw err;
       }
-      this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
-      return true;
     }
 
-    // Optional external web donation link (never used inside native iOS/Android apps)
-    if (!window.Capacitor?.isNativePlatform?.() && DONATION_CONFIG.webDonationUrl) {
-      window.open(DONATION_CONFIG.webDonationUrl, '_blank', 'noopener,noreferrer');
+    // 2. Web PWA: redirect to live Stripe Payment Link (returns to /?donated=1 after payment)
+    const stripeUrl = DONATION_CONFIG.webStripeLinks[tierId];
+    if (stripeUrl && stripeUrl.startsWith('https://')) {
+      window.location.assign(stripeUrl);
+      return { status: 'redirecting', url: stripeUrl };
     }
 
-    // Mark donated so the occasional popup never appears again
+    // 3. Fallback local preview when Stripe links are not yet configured
     this.hasDonated = true;
     this._writeDonated(true);
     this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
-    return true;
+    return { status: 'completed' };
   }
 
   async restoreSupport() {
-    if (this.isLiveStore) {
-      const Purchases = this._getNativePurchases();
-      if (!Purchases) return false;
-      const res = await Purchases.restorePurchases();
-      this._applyCustomerInfo(res?.customerInfo || res);
+    if (this._isNativePlatform()) {
+      const NativePurchases = this._getNativePurchases();
+      if (!NativePurchases || !this.isLiveStore) return false;
+      try {
+        await NativePurchases.restorePurchases();
+      } catch {
+        // Continue to getPurchases check
+      }
+      const restored = await this._syncNativePurchases(NativePurchases);
       this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
-      return this.hasDonated;
+      return restored;
     }
+
     this.hasDonated = this._readDonated();
     this.dispatchEvent(new CustomEvent('change', { detail: this.getStatus() }));
     return this.hasDonated;
   }
 
   resetPreview() {
-    if (this.isLiveStore) return;
+    if (this.isLiveStore || this.isLiveWebStripe) return;
     this.hasDonated = false;
     this.promptedThisSession = false;
     this.meta = { interactions: 0, lastPromptAt: 0, promptsShown: 0 };

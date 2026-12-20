@@ -15,7 +15,7 @@ def capacitor_pods
   pod 'CapacitorCommunityBluetoothLe', :path => '../../node_modules/@capacitor-community/bluetooth-le'
   pod 'CapacitorHaptics', :path => '../../node_modules/@capacitor/haptics'
   pod 'CapacitorStatusBar', :path => '../../node_modules/@capacitor/status-bar'
-  pod 'RevenuecatPurchasesCapacitor', :path => '../../node_modules/@revenuecat/purchases-capacitor'
+  pod 'CapgoNativePurchases', :path => '../../node_modules/@capgo/native-purchases'
 end
 
 target 'App' do
@@ -31,12 +31,5 @@ post_install do |installer|
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
       end
     end
-  end
-  # Fix Swift 6.4 memberwise init collision in RevenueCat PaywallColor.swift
-  rc_color = File.join(__dir__, 'Pods/RevenueCat/Sources/Paywalls/PaywallColor.swift')
-  if File.exist?(rc_color)
-    content = File.read(rc_color)
-    updated = content.gsub('fileprivate var _underlyingColor: (any Sendable)?', 'fileprivate let _underlyingColor: (any Sendable)?')
-    File.write(rc_color, updated) if updated != content
   end
 end

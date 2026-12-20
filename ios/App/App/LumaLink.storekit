@@ -1,0 +1,140 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "F4C1E0B2-5A8D-4B9E-8F21-7C3D9E4A1001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "6700000001",
+      "localizations" : [
+        {
+          "description" : "Voluntary coffee tip to support LumaLink development.",
+          "displayName" : "Coffee for the maker",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Vrijwillige koffie-donatie om LumaLink gratis te houden.",
+          "displayName" : "Koffie voor de maker",
+          "locale" : "nl"
+        }
+      ],
+      "productID" : "lumalink_tip_small",
+      "referenceName" : "LumaLink Tip Small",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : true,
+      "internalID" : "6700000002",
+      "localizations" : [
+        {
+          "description" : "Voluntary supporter tip to help keep LumaLink free and updated.",
+          "displayName" : "Warm Supporter",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Vrijwillige donatie om LumaLink gratis en up-to-date te houden.",
+          "displayName" : "Warme steun",
+          "locale" : "nl"
+        }
+      ],
+      "productID" : "lumalink_tip_medium",
+      "referenceName" : "LumaLink Tip Medium",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : true,
+      "internalID" : "6700000003",
+      "localizations" : [
+        {
+          "description" : "Generous voluntary donation to support LumaLink for parents worldwide.",
+          "displayName" : "Star Supporter",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Royale vrijwillige donatie om LumaLink wereldwijd gratis te houden.",
+          "displayName" : "Sterren-supporter",
+          "locale" : "nl"
+        }
+      ],
+      "productID" : "lumalink_tip_large",
+      "referenceName" : "LumaLink Tip Large",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6700000000",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 789000000,
+    "_locale" : "nl_NL",
+    "_storefront" : "NLD",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

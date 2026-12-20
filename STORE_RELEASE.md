@@ -10,14 +10,23 @@
 ### Store Listing Disclaimer (Recommended in Description)
 > LumaLink is an independent third-party Bluetooth remote control app for compatible bedtime sleep trainers and soothers. It is not affiliated with, endorsed by, or sponsored by Mattel or Fisher-Price. All product names are trademarks of their respective owners.
 
-## 2. Monetization — 100% Free + Voluntary Tip Jar (RevenueCat)
-All features in LumaLink are 100% free with zero ads. An occasional friendly donation prompt appears until the parent donates (via Apple StoreKit 2 / Google Play Billing).
-1. In **Google Play Console** & **App Store Connect**, create 3 In-App Purchase products (Consumable or Non-Consumable):
+## 2. Monetization — 100% Free + Voluntary Tip Jar (Direct StoreKit 2, Google Play Billing & Stripe)
+All features in LumaLink are 100% free with zero ads and zero subscriptions. An occasional friendly donation prompt appears until the parent donates (or restores a previous tip).
+
+### Native iOS (Apple StoreKit 2) & Android (Google Play Billing)
+Uses `@capgo/native-purchases` directly against Apple **StoreKit 2** (iOS 15+) and **Google Play Billing** (Android) — **no third-party billing SDK or API key required**.
+1. In **App Store Connect** & **Google Play Console**, create 3 **Non-Consumable** In-App Purchase products (so previous supporters can always restore their status after reinstalling):
    - `lumalink_tip_small` (€ 1,99)
    - `lumalink_tip_medium` (€ 4,99)
    - `lumalink_tip_large` (€ 9,99)
-2. In **RevenueCat**, connect your App Store & Play Store apps, add those 3 products to your Default Offering (optionally attached to entitlement `supporter`), and paste your public SDK keys into `js/pro-billing.js` (`DONATION_CONFIG.revenueCatAppleApiKey` & `revenueCatGoogleApiKey`).
-3. On Web PWA, you can optionally set `DONATION_CONFIG.webDonationUrl` (e.g. a BuyMeACoffee or Stripe Payment Link). Never use external payment links inside the native iOS/Android builds.
+2. Local iOS Simulator testing: in Xcode → **Product → Scheme → Edit Scheme → Run → Options → StoreKit Configuration**, select `ios/App/App/LumaLink.storekit` to test StoreKit 2 purchases and restore immediately without App Store Connect.
+3. Native builds NEVER show or open external Stripe links (fully compliant with Apple App Store Guideline 3.1.1 & Google Play Billing Policy).
+
+### Web PWA (Stripe Payment Links)
+Live Stripe Payment Links (`Xi Webdesign`, `automatic_tax: enabled`, `tax_code: txcd_90000001`, `tax_behavior: inclusive`) redirect back to `https://lumalou.onderwijstools.app/?donated=1` so the donation prompt automatically stops forever:
+- Small (€ 1,99): `https://donate.stripe.com/aFa4gzef0gLy1t4gQA5sA03`
+- Medium (€ 4,99): `https://donate.stripe.com/fZu14n3Ambre0p0fMw5sA04`
+- Large (€ 9,99): `https://donate.stripe.com/dRmeVdfj41QEgnYasc5sA05`
 
 ## 3. Privacy Policy & Data Safety (Google Play & Apple App Store)
 - **Data Collected**: None.

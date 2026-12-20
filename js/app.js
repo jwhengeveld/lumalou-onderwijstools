@@ -147,7 +147,7 @@ function renderSupportDialog() {
         <form method="dialog">
           <button type="submit" class="btn-primary pro-cta-btn" value="close">OK</button>
         </form>
-        ${!status.isLiveStore ? `<button type="button" class="pro-restore-btn" id="btn-reset-support-preview">${escapeHtml(t('supportResetPreview'))}</button>` : ''}
+        ${!status.isLivePayment ? `<button type="button" class="pro-restore-btn" id="btn-reset-support-preview">${escapeHtml(t('supportResetPreview'))}</button>` : ''}
       </div>
     `;
     $('#btn-reset-support-preview', body)?.addEventListener('click', () => {
@@ -186,21 +186,28 @@ function renderSupportDialog() {
 
     <div class="pro-cta-stack">
       <button type="button" class="btn-ghost" id="btn-support-later" style="width:100%; min-height:42px;">${escapeHtml(t('supportLaterBtn'))}</button>
-      <button type="button" class="pro-restore-btn" id="btn-support-restore">${escapeHtml(t('supportRestoreBtn'))}</button>
+      ${status.isNative ? `<button type="button" class="pro-restore-btn" id="btn-support-restore">${escapeHtml(t('supportRestoreBtn'))}</button>` : ''}
     </div>
-    ${!status.isLiveStore ? `<p class="pro-footnote">${escapeHtml(t('supportSandboxNote'))}</p>` : ''}
+    ${!status.isLivePayment ? `<p class="pro-footnote">${escapeHtml(t('supportSandboxNote'))}</p>` : ''}
   `;
 
   $$('[data-tip-tier]', body).forEach((btn) => {
     btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
       haptic('MEDIUM');
       try {
-        await support.donate(btn.dataset.tipTier);
+        const result = await support.donate(btn.dataset.tipTier);
+        if (result?.status === 'redirecting') {
+          return;
+        }
         renderSupportDialog();
         showToast(t('supportDoneToast'));
       } catch (err) {
         if (err?.userCancelled) return;
         showToast(err?.message || 'Error');
+      } finally {
+        btn.disabled = false;
       }
     });
   });
@@ -2233,6 +2240,11 @@ function init() {
   support.addEventListener('change', () => {
     updateSupportPill();
     if ($('#support-dialog')?.open) renderSupportDialog();
+  });
+  support.addEventListener('donated', () => {
+    updateSupportPill();
+    showToast(t('supportDoneToast'));
+    openSupportDialog();
   });
   support.init();
 
