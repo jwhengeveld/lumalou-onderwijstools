@@ -128,6 +128,27 @@ if UPDATE_LISTINGS:
         )
         print(f"✓ Store listing updated ({code}): {entry['title']}")
 
+    icon_file = ROOT / "docs" / "play" / "icoon-512.png"
+    feature_file = ROOT / "docs" / "play" / "feature-1024x500.png"
+    for code in sorted(target_langs):
+        if icon_file.exists():
+            call(
+                "POST",
+                f"{UPLOAD}/edits/{edit_id}/listings/{code}/icon?uploadType=media",
+                data=icon_file.read_bytes(),
+                ctype="image/png",
+                allow_error=True,
+            )
+        if feature_file.exists():
+            call(
+                "POST",
+                f"{UPLOAD}/edits/{edit_id}/listings/{code}/featureGraphic?uploadType=media",
+                data=feature_file.read_bytes(),
+                ctype="image/png",
+                allow_error=True,
+            )
+    print("✓ Play Store icon & feature graphic synced")
+
 print(f"→ Uploading AAB ({AAB.name}, {AAB.stat().st_size / 1_048_576:.2f} MB)...")
 _, bundle_obj = call(
     "POST",
