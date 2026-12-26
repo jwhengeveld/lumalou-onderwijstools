@@ -111,7 +111,7 @@ print(f"✓ Edit opened: {edit_id}")
 if UPDATE_LISTINGS:
     _, existing = call("GET", f"{API}/edits/{edit_id}/listings")
     existing_langs = {item["language"] for item in existing.get("listings", [])}
-    target_langs = existing_langs or {"nl-NL", "en-US", "de-DE", "fr-FR"}
+    target_langs = existing_langs | {"nl-NL", "en-US", "de-DE", "fr-FR"}
     for code in sorted(target_langs):
         entry = LISTINGS.get(pick_lang(code))
         if not entry:
