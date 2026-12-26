@@ -36,6 +36,7 @@ const MAGIC_WAND_UUIDS = {
 };
 
 const MATTEL_COMPANY_ID = 0x03b6;
+const LAST_BLE_STORAGE_KEY = 'lumalink_last_ble_v1';
 
 function bytesToCompactHex(bytes) {
   return Array.from(bytes, (b) => (b & 0xff).toString(16).padStart(2, '0')).join('');
@@ -200,6 +201,11 @@ export class SmartConnectBLE extends EventTarget {
 
     this.activeCatalogDevice = matched;
     this.mode = 'ble';
+    this._saveLastNativeDevice({
+      deviceId,
+      bleName: bleName || matched.name.en,
+      deviceCode: matched.code,
+    });
     this.dispatchEvent(new CustomEvent('status', {
       detail: { connected: true, mode: 'ble', native: true, device: matched, bleName: bleName || matched.name.en },
     }));
@@ -207,10 +213,34 @@ export class SmartConnectBLE extends EventTarget {
     if (matched.protocol === 'magic-bullet') {
       await this.sendMagicBulletCommand(52, [], 'SEND_PAIRING_COMPLETE');
       await this.sendMagicBulletCommand(83, [], 'REQUEST_GLOBAL_STATE');
+      await this.sendMagicBulletCommand(122, [], 'REQUEST_CLOCK_SETTINGS');
       await this.sendMagicBulletCommand(49, [], 'REQUEST_CURRENT_DATE');
     }
 
     return matched;
+  }
+
+  getLastNativeDevice() {
+    try {
+      const raw = localStorage.getItem(LAST_BLE_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed?.deviceId ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _saveLastNativeDevice(info) {
+    try {
+      localStorage.setItem(LAST_BLE_STORAGE_KEY, JSON.stringify({ ...info, savedAt: Date.now() }));
+    } catch { /* ignore */ }
+  }
+
+  clearLastNativeDevice() {
+    try {
+      localStorage.removeItem(LAST_BLE_STORAGE_KEY);
+    } catch { /* ignore */ }
   }
 
   async _initNativeMagicConnection(BLE, deviceId, catalogDevice) {
@@ -485,35 +515,42 @@ export class SmartConnectBLE extends EventTarget {
     }
 
     const packet = await this.mpidSession.encryptPacket(rawBody);
-    await this._enqueueWrite(async () => {
-      if (isNative) {
-        const BLE = this._getNativePlugin();
-        for (let offset = 0; offset < packet.length; offset += 20) {
-          const slice = packet.slice(offset, offset + 20);
-          try {
-            await BLE.writeWithoutResponse({
-              deviceId: this.nativeDeviceId,
-              service: this.nativeServiceUuid,
-              characteristic: this.chars.tx,
-              value: bytesToCompactHex(slice),
-            });
-          } catch {
-            await BLE.write({
-              deviceId: this.nativeDeviceId,
-              service: this.nativeServiceUuid,
-              characteristic: this.chars.tx,
-              value: bytesToCompactHex(slice),
-            });
+    try {
+      await this._enqueueWrite(async () => {
+        if (isNative) {
+          const BLE = this._getNativePlugin();
+          for (let offset = 0; offset < packet.length; offset += 20) {
+            const slice = packet.slice(offset, offset + 20);
+            try {
+              await BLE.writeWithoutResponse({
+                deviceId: this.nativeDeviceId,
+                service: this.nativeServiceUuid,
+                characteristic: this.chars.tx,
+                value: bytesToCompactHex(slice),
+              });
+            } catch {
+              await BLE.write({
+                deviceId: this.nativeDeviceId,
+                service: this.nativeServiceUuid,
+                characteristic: this.chars.tx,
+                value: bytesToCompactHex(slice),
+              });
+            }
+          }
+        } else {
+          for (let offset = 0; offset < packet.length; offset += 20) {
+            const slice = packet.slice(offset, offset + 20);
+            await this._writeWebChar(this.chars.tx, slice, true);
           }
         }
-      } else {
-        for (let offset = 0; offset < packet.length; offset += 20) {
-          const slice = packet.slice(offset, offset + 20);
-          await this._writeWebChar(this.chars.tx, slice, true);
-        }
+      });
+      this.log('tx', `${label} (${packet.length}B)`, rawBody);
+    } catch (err) {
+      this.log('warn', `BLE write failed (${label}): ${err?.message || err}`);
+      if (!isNative && !this.device?.gatt?.connected) {
+        this._resetConnectionState();
       }
-    });
-    this.log('tx', `${label} (${packet.length}B)`, rawBody);
+    }
   }
 
   async sendMagicBulletCommand(cmdByte, payload = [], label = '') {

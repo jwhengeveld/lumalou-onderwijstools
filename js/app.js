@@ -215,7 +215,7 @@ function renderSupportDialog() {
   $('#btn-support-later', body)?.addEventListener('click', () => {
     haptic('LIGHT');
     support.markDismissed();
-    $('#support-dialog')?.close();
+    closeTopLayer($('#support-dialog'));
   });
 
   $('#btn-support-restore', body)?.addEventListener('click', async () => {
@@ -277,6 +277,7 @@ const state = {
   napDurationId: 4,
   napAlarmId: 0,
   napActive: false,
+  napEndsAt: 0,
   clockDisplayOn: true,
   clock24h: true,
   clockBrightness: 5,
@@ -325,6 +326,7 @@ function persistState() {
       schedules: state.schedules,
       napDurationId: state.napDurationId,
       napAlarmId: state.napAlarmId,
+      napEndsAt: state.napActive ? state.napEndsAt : 0,
       clockDisplayOn: state.clockDisplayOn,
       clock24h: state.clock24h,
       clockBrightness: state.clockBrightness,
@@ -353,6 +355,10 @@ function hydrateState() {
     ];
     for (const k of keys) {
       if (saved[k] !== undefined) state[k] = saved[k];
+    }
+    if (saved.napEndsAt && saved.napEndsAt > Date.now()) {
+      state.napActive = true;
+      state.napEndsAt = saved.napEndsAt;
     }
     if (Array.isArray(saved.playlist)) state.playlist = saved.playlist.slice(0, 12);
     if (Array.isArray(saved.dayRoutines) && saved.dayRoutines.length === 7) state.dayRoutines = saved.dayRoutines;
@@ -401,6 +407,63 @@ function updateAmbientGlow() {
   const color = getActiveColorObj();
   const alpha = isLightCurrentlyOn() ? 0.16 : 0.05;
   document.documentElement.style.setProperty('--ambient-glow', hexToRgba(color.hex, alpha));
+}
+
+const NAP_MINUTES_BY_ID = { 1: 15, 2: 30, 3: 45, 4: 60, 5: 90, 6: 120, 7: 150, 8: 180 };
+
+function formatNapRemaining() {
+  if (!state.napActive) return '';
+  if (!state.napEndsAt) return t('playing');
+  const remSec = Math.max(0, Math.ceil((state.napEndsAt - Date.now()) / 1000));
+  if (remSec <= 0) return '';
+  const mins = Math.floor(remSec / 60);
+  const secs = remSec % 60;
+  return `⏳ ${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function getActiveQuickScene() {
+  if (!state.lightOn && !state.audioOn) return 'alloff';
+  if (state.lightOn && state.lightColorId === 7 && state.brightness === 4 && state.audioOn && state.audioModeId === 2) return 'bedtime';
+  if (state.lightOn && state.lightColorId === 2 && state.brightness === 7 && !state.audioOn) return 'story';
+  if (state.lightOn && state.lightColorId === 1 && state.brightness === 2) return 'nightglow';
+  return '';
+}
+
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
+}
+
+async function closeTopLayer(dialog) {
+  if (!dialog || !dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  dialog.close();
 }
 
 function formatLiveClock() {
@@ -555,6 +618,36 @@ function renderQuickStrip() {
   });
 }
 
+function buildStageStatusLine() {
+  const colorObj = getActiveColorObj();
+  const activeLight = isLightCurrentlyOn();
+  const pt = state.device.panelType;
+  if (pt === 'lumalou') {
+    const currentDay = state.dayRoutines[state.selectedRoutineDay];
+    const totalTasks = currentDay?.tasks.length || 0;
+    const stars = '★'.repeat(Math.min(state.routineProgress, totalTasks)) +
+      '☆'.repeat(Math.max(0, totalTasks - state.routineProgress));
+    const parts = [];
+    if (activeLight) parts.push(`${pickLang(colorObj, state.lang)} · ${state.brightness}/9`);
+    if (state.audioOn) parts.push(`${t('playing')} (${state.volume}/9)`);
+    if (state.napActive) parts.push(formatNapRemaining() || t('napSection'));
+    if (totalTasks > 0) parts.push(stars);
+    return parts.join(' · ') || t('off');
+  }
+  if (pt === 'bunny') return activeLight ? `${pickLang(colorObj, state.lang)} · ${state.brightness}/9` : t('off');
+  if (pt === 'whisper') return state.whisper.cryEnabled ? t('crySensor') : t('off');
+  const bits = [];
+  if (state.device.features?.swing && state.classic.speed > 0) bits.push(`${t('swingSpeed')} ${state.classic.speed}/6`);
+  if (state.classic.projector) bits.push(t('projector'));
+  if (state.classic.vibe) bits.push(t('vibration'));
+  return bits.join(' · ') || t('off');
+}
+
+function updateStageLiveStatusText() {
+  const liveStatus = $('#stage-live-status');
+  if (liveStatus) liveStatus.textContent = buildStageStatusLine();
+}
+
 function renderDeviceStage() {
   const stage = $('#stage-visual');
   if (!stage) return;
@@ -606,7 +699,7 @@ function renderDeviceStage() {
     const parts = [];
     if (activeLight) parts.push(`${pickLang(colorObj, state.lang)} · ${state.brightness}/9`);
     if (state.audioOn) parts.push(`${t('playing')} (${state.volume}/9)`);
-    if (state.napActive) parts.push(t('napSection'));
+    if (state.napActive) parts.push(formatNapRemaining() || t('napSection'));
     if (totalTasks > 0) parts.push(stars);
     statusLine = parts.join(' · ') || t('off');
   } else if (pt === 'bunny') {
@@ -644,9 +737,33 @@ function renderDeviceStage() {
 
   stage.classList.toggle('is-glowing', activeLight);
   stage.innerHTML = `
-    <div class="stage-glow" style="background:${colorObj.hex}; opacity:${glowOpacity.toFixed(2)};"></div>
-    ${svg}
+    <button type="button" class="stage-visual-btn" id="btn-stage-toggle" aria-label="${escapeHtml(t('quickLight'))}" aria-pressed="${activeLight ? 'true' : 'false'}">
+      <div class="stage-glow" style="background:${colorObj.hex}; opacity:${glowOpacity.toFixed(2)};"></div>
+      ${svg}
+    </button>
   `;
+  $('#btn-stage-toggle', stage)?.addEventListener('click', async () => {
+    haptic('LIGHT');
+    if (pt === 'lumalou' || pt === 'bunny') {
+      state.lightOn = !state.lightOn;
+      if (state.lightOn) {
+        state.power = true;
+        await ble.sendMagicBulletCommand(60, [state.lightColorId], 'SET_LIGHT_COLOR');
+        await ble.sendMagicBulletCommand(58, [state.brightness], 'SET_LED_BRIGHTNESS');
+      } else {
+        await ble.sendMagicBulletCommand(62, [], 'TURN_OFF_CLOUD_BACKLIGHT');
+      }
+      const panelSwitch = $('#sw-light-on');
+      if (panelSwitch) panelSwitch.checked = state.lightOn;
+    } else if (pt === 'whisper') {
+      state.whisper.panelLight = !state.whisper.panelLight;
+      await ble.sendMagicWandCommand(0x0013, [state.whisper.panelLight ? 1 : 0], 'WHISPER_PANEL_LIGHT');
+    } else {
+      state.classic.nightlight = !state.classic.nightlight;
+      await ble.sendClassicAttribute(14, state.classic.nightlight ? 1 : 0, 'NIGHTLIGHT');
+    }
+    renderDeviceStage();
+  });
   const liveStatus = $('#stage-live-status');
   if (liveStatus) liveStatus.textContent = statusLine;
 
@@ -667,7 +784,7 @@ function renderDevicePicker() {
     btn.addEventListener('click', () => {
       haptic('LIGHT');
       ble.selectDemoDevice(btn.dataset.code);
-      $('#device-picker-dialog')?.close();
+      closeTopLayer($('#device-picker-dialog'));
     });
   });
 }
@@ -690,7 +807,7 @@ function renderLangPicker() {
         state.lang = next;
         try { localStorage.setItem('sc_lang', next); } catch { /* ignore */ }
         applyTranslations();
-        $('#lang-dialog')?.close();
+        closeTopLayer($('#lang-dialog'));
       }
     });
   });
@@ -829,6 +946,7 @@ function buildSootherHtml(isLumalou) {
   const colors = isLumalou ? LUMA_LIGHT_COLORS : LUMA_LIGHT_COLORS.filter((c) => [0, 2, 4, 7].includes(c.id));
   const brPct = Math.round((state.brightness / 9) * 100);
   const volPct = Math.round((state.volume / 9) * 100);
+  const activeScene = getActiveQuickScene();
   return `
     <section class="control-section">
       <div class="section-head">
@@ -840,25 +958,25 @@ function buildSootherHtml(isLumalou) {
         </div>
       </div>
       <div class="scene-grid">
-        <button type="button" class="scene-btn" data-scene="bedtime">
+        <button type="button" class="scene-btn" data-scene="bedtime" aria-pressed="${activeScene === 'bedtime' ? 'true' : 'false'}">
           <span class="scene-badge bedtime">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M13.8 12.9A5.8 5.8 0 0 1 7.1 6.2a5.8 5.8 0 1 0 6.7 6.7z" fill="currentColor"/></svg>
           </span>
           <span>${escapeHtml(t('sceneBedtime'))}</span>
         </button>
-        <button type="button" class="scene-btn" data-scene="story">
+        <button type="button" class="scene-btn" data-scene="story" aria-pressed="${activeScene === 'story' ? 'true' : 'false'}">
           <span class="scene-badge story">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.5 5.2A2.2 2.2 0 0 1 5.7 3H10v13H5.7a2.2 2.2 0 0 0-2.2 2V5.2zm13 0A2.2 2.2 0 0 0 14.3 3H10v13h4.3a2.2 2.2 0 0 1 2.2 2V5.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           </span>
           <span>${escapeHtml(t('sceneStory'))}</span>
         </button>
-        <button type="button" class="scene-btn" data-scene="nightglow">
+        <button type="button" class="scene-btn" data-scene="nightglow" aria-pressed="${activeScene === 'nightglow' ? 'true' : 'false'}">
           <span class="scene-badge nightglow">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="currentColor"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/></svg>
           </span>
           <span>${escapeHtml(t('sceneNightGlow'))}</span>
         </button>
-        <button type="button" class="scene-btn" data-scene="alloff">
+        <button type="button" class="scene-btn" data-scene="alloff" aria-pressed="${activeScene === 'alloff' ? 'true' : 'false'}">
           <span class="scene-badge alloff">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v5.5M6.3 5.5a6.2 6.2 0 1 0 7.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </span>
@@ -1171,15 +1289,36 @@ function wireSootherEvents(root) {
 
 function buildRoutinesHtml() {
   const day = state.dayRoutines[state.selectedRoutineDay];
+  const activeTaskObjs = day.tasks
+    .map((tid) => LUMA_TASKS.find((tk) => tk.id === tid))
+    .filter(Boolean);
   return `
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('liveRoutineControl'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.7l5-.7L10 2.5z" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('liveRoutineControl'))}</h2>
+        </div>
         <label class="switch-row" style="gap:0.65rem;">
           <span style="font-size:var(--text-sm);color:var(--text-muted);">${escapeHtml(t('routineModeOn'))}</span>
           <input type="checkbox" switch id="sw-routine-mode" ${state.routineModeOn ? 'checked' : ''}>
         </label>
       </div>
+      ${activeTaskObjs.length ? `
+        <div class="star-progress-strip">
+          ${activeTaskObjs.map((task, idx) => {
+            const earned = idx < state.routineProgress;
+            return `
+              <button type="button" class="star-step-btn ${earned ? 'earned' : ''}" data-star-step="${idx + 1}">
+                <span class="star-glyph">${earned ? '★' : '☆'}</span>
+                <span>${task.icon} ${escapeHtml(pickLang(task, state.lang))}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
       <div class="routine-actions" style="margin-top:0;">
         <button type="button" class="btn-primary" id="btn-start-routine">${escapeHtml(t('startRoutine'))}</button>
         <button type="button" class="btn-ghost" data-rctrl="1">${escapeHtml(t('completeTask'))}</button>
@@ -1192,15 +1331,24 @@ function buildRoutinesHtml() {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('routineSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon lavender">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.8v3M13.5 2.8v3M3 8.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <h2>${escapeHtml(t('routineSection'))}</h2>
+        </div>
         <span class="section-value">${escapeHtml(getWeekdayName(state.selectedRoutineDay, state.lang, 'long'))}</span>
       </div>
       <div class="day-pills">
-        ${WEEKDAYS.map((d) => `
-          <button type="button" class="day-pill" data-rday="${d.idx}" aria-pressed="${d.idx === state.selectedRoutineDay ? 'true' : 'false'}">
-            ${escapeHtml(getWeekdayName(d.idx, state.lang, 'short'))}
-          </button>
-        `).join('')}
+        ${WEEKDAYS.map((d) => {
+          const dr = state.dayRoutines[d.idx];
+          const hasTasks = dr?.enabled && dr.tasks.length > 0;
+          return `
+            <button type="button" class="day-pill ${hasTasks ? 'has-tasks' : ''}" data-rday="${d.idx}" aria-pressed="${d.idx === state.selectedRoutineDay ? 'true' : 'false'}">
+              ${escapeHtml(getWeekdayName(d.idx, state.lang, 'short'))}
+            </button>
+          `;
+        }).join('')}
       </div>
       <div class="control-grid" style="margin-bottom:1rem;">
         <label class="switch-row">
@@ -1232,7 +1380,12 @@ function buildRoutinesHtml() {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('routineAudioSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon sky">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M13 4v8.2a2.3 2.3 0 1 1-1.6-2.2V6.4l-4.8 1v6.3a2.3 2.3 0 1 1-1.6-2.2V5.6L13 4z" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('routineAudioSection'))}</h2>
+        </div>
         <span class="section-value" id="lbl-rvol">${state.routineVolume}/9</span>
       </div>
       <div class="control-grid">
@@ -1287,6 +1440,20 @@ function wireRoutineEvents(root) {
       else if (action === 4) state.routineProgress = maxTasks;
       await ble.sendMagicBulletCommand(107, [action], `ROUTINE_CONTROL_${action}`);
       renderDeviceStage();
+      renderControls();
+    });
+  });
+
+  $$('[data-star-step]', root).forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      haptic('MEDIUM');
+      const target = Number(btn.dataset.starStep);
+      const delta = target - state.routineProgress;
+      state.routineProgress = target === state.routineProgress ? Math.max(0, target - 1) : target;
+      const action = delta >= 0 ? 1 : 0;
+      await ble.sendMagicBulletCommand(107, [action], `ROUTINE_STAR_${state.routineProgress}`);
+      renderDeviceStage();
+      renderControls();
     });
   });
 
@@ -1374,6 +1541,7 @@ function wireRoutineEvents(root) {
   });
   $('#rng-rvol', root)?.addEventListener('input', (e) => {
     state.routineVolume = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-rvol', root).textContent = `${state.routineVolume}/9`;
     $('#lbl-rvol', root).textContent = `${state.routineVolume}/9`;
   });
@@ -1384,15 +1552,34 @@ function wireRoutineEvents(root) {
 }
 
 function buildScheduleHtml() {
+  const todayIdx = new Date().getDay();
+  const todaySched = state.schedules[todayIdx];
+  const napBadgeText = state.napActive ? (formatNapRemaining() || t('playing')) : t('off');
   return `
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('scheduleSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon mint">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.5V11l2.5 1.5M4.5 4L2.5 6M15.5 4l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <h2>${escapeHtml(t('scheduleSection'))}</h2>
+        </div>
         <label class="switch-row" style="gap:0.65rem;">
           <span style="font-size:var(--text-sm);color:var(--text-muted);">${escapeHtml(t('r2rEnable'))}</span>
           <input type="checkbox" switch id="sw-r2r-enable" ${state.r2rEnabled ? 'checked' : ''}>
         </label>
       </div>
+
+      ${todaySched ? `
+        <div class="today-schedule-strip">
+          <span>${escapeHtml(getWeekdayName(todayIdx, state.lang, 'long'))}</span>
+          <span class="today-schedule-times">
+            ${todaySched.enabled && state.r2rEnabled
+              ? `<span>🌙 ${escapeHtml(todaySched.bedtime)}</span><span>☀️ ${escapeHtml(todaySched.wakeTime)}</span>`
+              : `<span>${escapeHtml(t('off'))}</span>`}
+          </span>
+        </div>
+      ` : ''}
 
       <div class="field" style="margin-bottom:1rem; max-width:340px;">
         <label class="field-label" for="sel-alarm-sfx"><span>${escapeHtml(t('alarmSound'))}</span></label>
@@ -1431,8 +1618,13 @@ function buildScheduleHtml() {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('napSection'))}</h2>
-        <span class="section-value">${state.napActive ? t('playing') : t('off')}</span>
+        <div class="section-title-wrap">
+          <span class="section-icon rose">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M13.8 12.9A5.8 5.8 0 0 1 7.1 6.2a5.8 5.8 0 1 0 6.7 6.7z" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('napSection'))}</h2>
+        </div>
+        <span class="section-value" id="lbl-nap-badge">${escapeHtml(napBadgeText)}</span>
       </div>
       <div class="control-grid">
         <div class="field">
@@ -1561,7 +1753,10 @@ function wireScheduleEvents(root) {
 
   $('#btn-start-nap', root)?.addEventListener('click', async () => {
     haptic('MEDIUM');
+    const mins = NAP_MINUTES_BY_ID[state.napDurationId] || 60;
     state.napActive = true;
+    state.napEndsAt = Date.now() + mins * 60 * 1000;
+    persistState();
     await ble.sendMagicBulletCommand(79, [state.napAlarmId], 'SET_NAP_TIME_ALARM');
     await ble.sendMagicBulletCommand(77, [state.napDurationId], 'START_NAP_TIME');
     renderControls();
@@ -1572,6 +1767,8 @@ function wireScheduleEvents(root) {
   $('#btn-stop-nap', root)?.addEventListener('click', async () => {
     haptic('LIGHT');
     state.napActive = false;
+    state.napEndsAt = 0;
+    persistState();
     await ble.sendMagicBulletCommand(77, [0], 'STOP_NAP_TIME');
     renderControls();
     renderDeviceStage();
@@ -1587,7 +1784,12 @@ function buildClockHtml() {
   return `
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('clockSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l2.8 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <h2>${escapeHtml(t('clockSection'))}</h2>
+        </div>
         <span class="section-value" id="lbl-clock-br">${state.clockBrightness}/9</span>
       </div>
       <div class="control-grid">
@@ -1617,7 +1819,12 @@ function buildClockHtml() {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('timeSyncSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon sky">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 0 1 9.5-3.8M15.5 10a5.5 5.5 0 0 1-9.5 3.8M14 3.5v3h-3M6 16.5v-3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <h2>${escapeHtml(t('timeSyncSection'))}</h2>
+        </div>
       </div>
       <div class="control-grid">
         <div class="field">
@@ -1639,7 +1846,12 @@ function buildClockHtml() {
 
     <section class="control-section">
       <div class="section-head">
-        <h2>${escapeHtml(t('advancedSection'))}</h2>
+        <div class="section-title-wrap">
+          <span class="section-icon lavender">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="currentColor"/></svg>
+          </span>
+          <h2>${escapeHtml(t('advancedSection'))}</h2>
+        </div>
       </div>
       <div class="control-grid">
         <div class="field">
@@ -1697,6 +1909,7 @@ function wireClockEvents(root) {
   });
   $('#rng-clock-br', root)?.addEventListener('input', (e) => {
     state.clockBrightness = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-clock-br', root).textContent = `${state.clockBrightness}/9`;
     $('#lbl-clock-br', root).textContent = `${state.clockBrightness}/9`;
   });
@@ -1856,6 +2069,7 @@ function renderWhisperControls(root) {
   });
   $('#rng-w-vol', root)?.addEventListener('input', (e) => {
     w.volume = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-wvol', root).textContent = `${w.volume}/9`;
     $('#lbl-wvol', root).textContent = `${w.volume}/9`;
   });
@@ -1987,6 +2201,7 @@ function renderClassicControls(root) {
   });
   $('#rng-c-vol', root)?.addEventListener('input', (e) => {
     c.volume = Number(e.target.value);
+    syncRangeFill(e.target);
     $('#val-cvol', root).textContent = `${c.volume}/9`;
     $('#lbl-cvol', root).textContent = `${c.volume}/9`;
   });
@@ -2026,7 +2241,7 @@ function renderScanResults() {
       $('#ble-scan-status').textContent = `${t('connectBle')}…`;
       try {
         await ble.connectNativeDevice(id, name);
-        $('#ble-scan-dialog')?.close();
+        closeTopLayer($('#ble-scan-dialog'));
         showToast(t('toastConnected'));
       } catch (err) {
         ble.log('warn', err?.message || String(err));
@@ -2036,10 +2251,42 @@ function renderScanResults() {
   });
 }
 
+function renderReconnectSlot() {
+  const slot = $('#ble-reconnect-slot');
+  if (!slot) return;
+  const last = ble.getLastNativeDevice();
+  if (!last || !SmartConnectBLE.isNativeCapacitor()) {
+    slot.innerHTML = '';
+    return;
+  }
+  slot.innerHTML = `
+    <div class="reconnect-card">
+      <div class="scan-item-meta">
+        <span class="scan-item-name">${escapeHtml(last.bleName || last.deviceId)}</span>
+        <span class="scan-item-id">${escapeHtml(last.deviceId)}</span>
+      </div>
+      <button type="button" class="btn-primary" id="btn-ble-quick-reconnect" style="min-height:34px; padding:0.28rem 0.78rem;">${escapeHtml(t('bleConnectBtn'))}</button>
+    </div>
+  `;
+  $('#btn-ble-quick-reconnect', slot)?.addEventListener('click', async () => {
+    haptic('MEDIUM');
+    $('#ble-scan-status').textContent = `${t('connectBle')}…`;
+    try {
+      await ble.connectNativeDevice(last.deviceId, last.bleName);
+      closeTopLayer($('#ble-scan-dialog'));
+      showToast(t('toastConnected'));
+    } catch (err) {
+      ble.log('warn', err?.message || String(err));
+      showToast(err?.message || 'Bluetooth error');
+    }
+  });
+}
+
 async function openNativeBleScanner(acceptAll = false) {
   const dialog = $('#ble-scan-dialog');
   if (!dialog) return;
   scannedDevices.clear();
+  renderReconnectSlot();
   renderScanResults();
   $('#ble-scan-status').textContent = t('bleScanning');
   if (!dialog.open) dialog.showModal();
@@ -2080,18 +2327,40 @@ function renderBleLogs() {
 }
 
 function initDialogLightDismissFallback() {
-  $$('dialog[closedby="any"]').forEach((dialog) => {
-    dialog.addEventListener('click', (e) => {
-      if (e.target !== dialog) return;
-      const rect = dialog.getBoundingClientRect();
-      const inside =
-        e.clientX >= rect.left &&
-        e.clientX <= rect.right &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom;
-      if (!inside) dialog.close();
+  const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype;
+
+  $$('dialog').forEach((dialog) => {
+    // Route native close requests (Esc, closedby light dismiss) through animated closeTopLayer
+    dialog.addEventListener('cancel', (event) => {
+      if (!supportsTopLayerExit()) {
+        event.preventDefault();
+        closeTopLayer(dialog);
+      }
     });
+
+    // Route form[method="dialog"] close buttons smoothly on browsers without native top-layer exit
+    dialog.addEventListener('submit', (event) => {
+      if (event.target?.method === 'dialog' && !supportsTopLayerExit()) {
+        event.preventDefault();
+        closeTopLayer(dialog);
+      }
+    });
+
+    // Mandatory fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
+    if (!supportsClosedBy && dialog.getAttribute('closedby') === 'any') {
+      dialog.addEventListener('click', (e) => {
+        if (e.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const inside =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+        if (!inside) closeTopLayer(dialog);
+      });
+    }
   });
+
   $('#ble-scan-dialog')?.addEventListener('close', () => {
     clearTimeout(scanTimeout);
     ble.stopNativeScan();
@@ -2250,8 +2519,18 @@ function init() {
 
   $('#btn-ble-connect')?.addEventListener('click', () => handleBleConnect(false));
   $('#btn-ble-scan-all')?.addEventListener('click', () => {
-    $('#ble-log-dialog')?.close();
+    closeTopLayer($('#ble-log-dialog'));
     handleBleConnect(true);
+  });
+  $('#btn-ble-copy-log')?.addEventListener('click', async () => {
+    haptic('LIGHT');
+    const text = ble.logs.map((l) => `[${l.ts}] ${l.direction.toUpperCase()} ${l.label}${l.hex ? ` :: ${l.hex}` : ''}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(text || t('noLogsYet'));
+      showToast(t('toastCopied'));
+    } catch {
+      showToast('Clipboard unavailable');
+    }
   });
   $('#btn-ble-rescan')?.addEventListener('click', () => openNativeBleScanner(false));
   $('#btn-ble-scan-all-native')?.addEventListener('click', () => openNativeBleScanner(true));
@@ -2300,15 +2579,43 @@ function init() {
         state.brightness = parsed.brightness;
         state.lightColorId = parsed.lightColorId;
         state.napActive = parsed.napTimeOn;
+        if (!parsed.napTimeOn) state.napEndsAt = 0;
         renderDeviceStage();
         renderControls();
       }
+    } else if (inner[0] === 122 && inner.length >= 3) {
+      // REQUEST_CLOCK_SETTINGS response (low/high nibbles packed)
+      const b0 = inner[1];
+      const b1 = inner[2];
+      state.clockDisplayOn = Boolean((b0 >> 4) & 0x0f);
+      state.clockBrightness = Math.min(9, b1 & 0x0f);
+      state.clock24h = Boolean((b1 >> 4) & 0x0f);
+      persistState();
+      renderDeviceStage();
+      if (state.activeSubtab === 'clock') renderControls();
     }
   });
 
   initDialogLightDismissFallback();
   initPwaSupport();
   applyTranslations();
+
+  setInterval(() => {
+    if (state.napActive && state.napEndsAt) {
+      if (Date.now() >= state.napEndsAt) {
+        state.napActive = false;
+        state.napEndsAt = 0;
+        persistState();
+        renderDeviceStage();
+        if (state.activeSubtab === 'schedule') renderControls();
+      } else {
+        const txt = formatNapRemaining();
+        const badge = $('#lbl-nap-badge');
+        if (badge && txt) badge.textContent = txt;
+        updateStageLiveStatusText();
+      }
+    }
+  }, 1000);
 
   setInterval(() => {
     if (state.device.panelType === 'lumalou' && state.clockDisplayOn) {

@@ -14,3 +14,5 @@ ios/App/build/
 ios/DerivedData/
 *.keystore
 *.jks
+keystore.properties
+android/keystore.properties

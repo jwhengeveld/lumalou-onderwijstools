@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>LumaLink · Slaaptrainer</title>
   <meta name="theme-color" content="#13111c">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -103,7 +103,10 @@
     </section>
 
     <footer class="disclaimer-footer">
-      <p class="privacy-note" data-i18n="privacyNote">100% privé &amp; offline: geen account, geen tracking, alle schema’s blijven op je eigen toestel.</p>
+      <p class="privacy-note">
+        <span data-i18n="privacyNote">100% privé &amp; offline: geen account, geen tracking, alle schema’s blijven op je eigen toestel.</span>
+        · <a href="/privacy.html" class="privacy-link" target="_blank" rel="noopener">Privacy</a>
+      </p>
       <p data-i18n="disclaimer">Onafhankelijke app van derden, niet gelieerd aan of goedgekeurd door Mattel of Fisher-Price. Alle productnamen zijn eigendom van hun respectieve eigenaren.</p>
     </footer>
   </main>
@@ -142,6 +145,7 @@
       </form>
     </div>
     <p class="dialog-desc" data-i18n="bleScanDesc">Zet je apparaat aan en houd het binnen enkele meters. Tik om te verbinden.</p>
+    <div id="ble-reconnect-slot"></div>
     <div class="scan-status" id="ble-scan-status"></div>
     <div class="scan-list" id="ble-scan-list"></div>
     <div class="routine-actions">
@@ -164,6 +168,7 @@
     <p class="dialog-desc" data-i18n="bleLogDesc">Live overzicht van verzonden en ontvangen BLE-pakketten.</p>
     <div class="routine-actions" style="margin-top:0; margin-bottom:1rem;">
       <button type="button" class="btn-ghost" id="btn-ble-scan-all" data-i18n="bleScanAll">Apparaat niet zichtbaar? Scan alle BLE-apparaten</button>
+      <button type="button" class="btn-ghost" id="btn-ble-copy-log">Copy log</button>
     </div>
     <div class="log-list" id="ble-log-list"></div>
   </dialog>

@@ -9,6 +9,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const copyTargets = [
   'index.html',
+  'privacy.html',
   'manifest.webmanifest',
   'sw.js',
   'css',
