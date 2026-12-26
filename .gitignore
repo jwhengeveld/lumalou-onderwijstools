@@ -16,3 +16,5 @@ ios/DerivedData/
 *.jks
 keystore.properties
 android/keystore.properties
+__pycache__/
+*.pyc

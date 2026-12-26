@@ -2477,6 +2477,29 @@ async function handleBleConnect(acceptAll = false) {
   }
 }
 
+let nativeAdsWired = false;
+async function syncNativeAds() {
+  const Ads = window.Capacitor?.Plugins?.LumaNativeAds;
+  if (!Ads || !window.Capacitor?.isNativePlatform?.()) return;
+
+  if (!nativeAdsWired && typeof Ads.addListener === 'function') {
+    nativeAdsWired = true;
+    Ads.addListener('adLayoutChanged', (info) => {
+      const visible = Boolean(info?.visible && info?.heightDp > 0);
+      document.documentElement.style.setProperty('--native-ad-inset', visible ? `${info.heightDp}px` : '0px');
+      document.documentElement.classList.toggle('has-native-ad', visible);
+    }).catch(() => {});
+  }
+
+  try {
+    if (support.hasDonated) {
+      await Ads.hideNativeAd();
+    } else {
+      await Ads.showNativeAd();
+    }
+  } catch { /* ignore ad errors */ }
+}
+
 function init() {
   if (!('switch' in HTMLInputElement.prototype)) {
     document.documentElement.classList.add('no-native-switch');
@@ -2508,14 +2531,16 @@ function init() {
 
   support.addEventListener('change', () => {
     updateSupportPill();
+    syncNativeAds();
     if ($('#support-dialog')?.open) renderSupportDialog();
   });
   support.addEventListener('donated', () => {
     updateSupportPill();
+    syncNativeAds();
     showToast(t('supportDoneToast'));
     openSupportDialog();
   });
-  support.init();
+  support.init().then(() => syncNativeAds());
 
   $('#btn-ble-connect')?.addEventListener('click', () => handleBleConnect(false));
   $('#btn-ble-scan-all')?.addEventListener('click', () => {

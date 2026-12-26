@@ -24,6 +24,7 @@
 
   --radius: 22px;
   --radius-sm: 14px;
+  --native-ad-inset: 0px;
   --card-shadow: 0 8px 26px rgba(6, 4, 14, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
@@ -1719,7 +1720,7 @@ dialog[open]:where(:not([data-closing])) {
   }
 
   .workspace {
-    padding: 0 0 6.8rem;
+    padding: 0 0 calc(6.8rem + var(--native-ad-inset, 0px));
   }
 
   .device-layout {
@@ -1819,7 +1820,7 @@ dialog[open]:where(:not([data-closing])) {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--native-ad-inset, 0px);
     z-index: 45;
     border-top: 1px solid rgba(236, 224, 255, 0.12);
     background: rgba(24, 21, 36, 0.96);
@@ -1827,6 +1828,10 @@ dialog[open]:where(:not([data-closing])) {
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
     padding: 0.45rem 0.35rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .has-native-ad .bottom-nav {
+    padding-bottom: 0.45rem;
   }
 
   .bottom-nav-btn {
@@ -1877,7 +1882,7 @@ dialog[open]:where(:not([data-closing])) {
   }
 
   .toast {
-    bottom: 5.6rem;
+    bottom: calc(5.6rem + var(--native-ad-inset, 0px));
   }
 }
 

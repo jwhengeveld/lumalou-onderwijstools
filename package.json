@@ -1,6 +1,6 @@
 {
   "name": "lumalink-app",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "LumaLink — Independent Bluetooth Bedtime Companion (Web, Android, iOS)",
   "private": true,
   "scripts": {
