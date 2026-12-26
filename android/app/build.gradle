@@ -7,10 +7,10 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "app.onderwijstools.lumalink"
+    namespace "app.jwh.lumalink"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.onderwijstools.lumalink"
+        applicationId "app.jwh.lumalink"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 5

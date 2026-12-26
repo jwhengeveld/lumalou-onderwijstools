@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PKG = "app.onderwijstools.lumalink"
+PKG = "app.jwh.lumalink"
 RELEASE_NAME = "3.1.1"
 AAB = ROOT / "dist" / "LumaLink-v3.1.1-playstore.aab"
 LISTING_FILE = ROOT / "docs" / "play" / "vermelding.json"

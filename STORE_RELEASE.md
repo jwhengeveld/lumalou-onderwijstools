@@ -2,7 +2,7 @@
 
 ## 1. App Identity (Trademark-Safe & Asset-Free)
 - **App Name**: `LumaLink`
-- **Bundle / Application ID**: `app.onderwijstools.lumalink`
+- **Bundle / Application ID**: `app.jwh.lumalink`
 - **Version**: `3.0.0` (Build / Version Code `3`)
 - **Languages**: 20 languages (`NL`, `EN`, `DE`, `FR`, `ES`, `IT`, `PT`, `PL`, `TR`, `SV`, `DA`, `NB`, `FI`, `CS`, `EL`, `RU`, `ZH-Hans`, `ZH-Hant`, `JA`, `KO`)
 - **Third-Party Assets**: **None** — 100% self-authored UI, icons, protocol implementation, and text. Zero bundled third-party audio or copyrighted graphics.
@@ -23,7 +23,7 @@ Uses `@capgo/native-purchases` directly against Apple **StoreKit 2** (iOS 15+) a
 3. Native builds NEVER show or open external Stripe links (fully compliant with Apple App Store Guideline 3.1.1 & Google Play Billing Policy).
 
 ### Web PWA (Stripe Payment Links)
-Live Stripe Payment Links (`Xi Webdesign`, `automatic_tax: enabled`, `tax_code: txcd_90000001`, `tax_behavior: inclusive`) redirect back to `https://lumalou.onderwijstools.app/?donated=1` so the donation prompt automatically stops forever:
+Live Stripe Payment Links (`Xi Webdesign`, `automatic_tax: enabled`, `tax_code: txcd_90000001`, `tax_behavior: inclusive`) redirect back to `https://lumalink.jwh.app/?donated=1` so the donation prompt automatically stops forever:
 - Small (€ 1,99): `https://donate.stripe.com/aFa4gzef0gLy1t4gQA5sA03`
 - Medium (€ 4,99): `https://donate.stripe.com/fZu14n3Ambre0p0fMw5sA04`
 - Large (€ 9,99): `https://donate.stripe.com/dRmeVdfj41QEgnYasc5sA05`
@@ -64,6 +64,6 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./android/gradlew -p android assembleDebu
    (Opens `ios/App/App.xcworkspace`.)
 2. In Xcode → **Signing & Capabilities**:
    - Select your Apple Developer Team.
-   - Verify Bundle Identifier is `app.onderwijstools.lumalink`.
+   - Verify Bundle Identifier is `app.jwh.lumalink`.
 3. Select **Any iOS Device (arm64)** → **Product → Archive** → **Distribute App → App Store Connect**.
 4. In **App Store Connect**, when asked about Export Compliance (`ITSAppUsesNonExemptEncryption`), note that Bluetooth Low Energy peripheral authentication uses standard hardware accessory encryption; verify the declaration according to Apple’s current export compliance questionnaire.

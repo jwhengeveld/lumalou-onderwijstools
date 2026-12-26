@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">LumaLink</string>
     <string name="title_activity_main">LumaLink</string>
-    <string name="package_name">app.onderwijstools.lumalink</string>
-    <string name="custom_url_scheme">app.onderwijstools.lumalink</string>
+    <string name="package_name">app.jwh.lumalink</string>
+    <string name="custom_url_scheme">app.jwh.lumalink</string>
 </resources>

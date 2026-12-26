@@ -1,4 +1,4 @@
-package app.onderwijstools.lumalink;
+package app.jwh.lumalink;
 
 import android.app.Activity;
 import android.os.Handler;

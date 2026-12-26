@@ -1,4 +1,4 @@
-package app.onderwijstools.lumalink;
+package app.jwh.lumalink;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
