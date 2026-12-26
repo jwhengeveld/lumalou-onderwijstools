@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PKG = "app.jwh.lumalink"
-RELEASE_NAME = "3.1.1"
-AAB = ROOT / "dist" / "LumaLink-v3.1.1-playstore.aab"
+RELEASE_NAME = "3.1.2"
+AAB = ROOT / "dist" / "LumaLink-v3.1.2-playstore.aab"
 LISTING_FILE = ROOT / "docs" / "play" / "vermelding.json"
 
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}"
